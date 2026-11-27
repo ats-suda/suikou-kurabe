@@ -1,0 +1,1123 @@
+<title>推敲くらべ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;600&family=Shippori+Mincho:wght@400;600&display=swap">
+<style>
+/* レイアウト: 上に操作と数値のまとめ、下に「原文 | A | B」を段落ごとに3列で揃える校正台 */
+:root {
+  --paper: #f5f7fa;
+  --surface: #ffffff;
+  --ink: #1b2130;
+  --muted: #5b6477;
+  --line: #dce1e9;
+  --accent: #2d5b8c;
+  --c0: #6b7385;
+  --c1: #0e7c86;
+  --c2: #7445b8;
+  --ins-bg: #d6f1e0;
+  --ins-fg: #11572f;
+  --del-bg: #fde3df;
+  --del-fg: #b02a1d;
+  --hl: #ffe27a;
+  --hl-strong: #ffc93d;
+  --warn: #c76a12;
+  --font-ui: "IBM Plex Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  --font-text: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "Consolas", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #11141b; --surface: #191e28; --ink: #e5e8ee; --muted: #9aa3b5; --line: #2b3241;
+    --accent: #8db5e2; --c0: #9aa1b0; --c1: #4cc3cf; --c2: #b398ef;
+    --ins-bg: #133a29; --ins-fg: #93e2b4; --del-bg: #40201c; --del-fg: #ff9e92;
+    --hl: rgba(255, 210, 60, .32); --hl-strong: rgba(255, 196, 40, .62); --warn: #f0a050;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #11141b; --surface: #191e28; --ink: #e5e8ee; --muted: #9aa3b5; --line: #2b3241;
+  --accent: #8db5e2; --c0: #9aa1b0; --c1: #4cc3cf; --c2: #b398ef;
+  --ins-bg: #133a29; --ins-fg: #93e2b4; --del-bg: #40201c; --del-fg: #ff9e92;
+  --hl: rgba(255, 210, 60, .32); --hl-strong: rgba(255, 196, 40, .62); --warn: #f0a050;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-ui); font-size: 14px; line-height: 1.6;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--paper); }
+.wrap {
+  max-width: 1360px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 64px;
+  display: grid; gap: 20px;
+}
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+h1 { font-size: 24px; font-weight: 600; margin: 0; letter-spacing: .04em; text-wrap: balance; }
+h1 + p { margin: 2px 0 0; color: var(--muted); }
+h2 { font-size: 13px; font-weight: 600; margin: 0; letter-spacing: .08em; color: var(--muted); }
+
+button, .btn {
+  font: inherit; font-size: 13px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+button:hover, .btn:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 500; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 操作バー */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; user-select: none; font-size: 13px; }
+.chip input { accent-color: var(--accent); margin: 0; }
+.chip:has(input:checked) { border-color: var(--accent); }
+.num-input { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.num-input input { width: 4.2em; font: inherit; font-family: var(--font-num); padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); align-items: center; }
+.legend span { font-family: var(--font-text); font-size: 14px; }
+
+/* 差し替えパネル */
+.swap { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 14px; }
+.swap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.swap-card { display: grid; gap: 8px; min-width: 0; }
+.swap-card .row1 { display: flex; gap: 8px; align-items: center; }
+.swap-card .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.swap-card input[type=text] { flex: 1; min-width: 0; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.swap-card textarea { width: 100%; min-height: 220px; resize: vertical; font-family: var(--font-text); font-size: 13px; line-height: 1.7; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.swap-card textarea.drag { border-color: var(--accent); border-style: dashed; }
+.swap-card .file { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.swap-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.swap-actions .msg { color: var(--muted); font-size: 12px; }
+
+/* まとめ */
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.panel .note { font-size: 12px; color: var(--muted); margin: 0; }
+.scroll-x { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+thead th { font-weight: 500; color: var(--muted); font-size: 12px; white-space: nowrap; }
+thead th .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.stats td { min-width: 96px; }
+.stats tbody th { font-weight: 500; white-space: nowrap; }
+.stats .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 14px; display: flex; align-items: baseline; gap: 6px; }
+.stats .num small { font-family: var(--font-ui); font-size: 11px; color: var(--muted); }
+.stats .delta { font-size: 11px; color: var(--muted); }
+.stats .bar { height: 4px; background: var(--line); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+.stats .bar i { display: block; height: 100%; border-radius: 2px; }
+
+.strip-wrap { display: grid; gap: 8px; }
+.strip-row { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 10px; align-items: end; }
+.strip-row .lbl { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 2px; }
+.strip { position: relative; height: 56px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line); }
+.strip i { flex: 1 1 0; max-width: 18px; min-width: 2px; border-radius: 2px 2px 0 0; opacity: .75; }
+.strip i.over { background: var(--warn) !important; opacity: 1; }
+.strip .th { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--warn); pointer-events: none; }
+.strip-key { font-size: 11px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+.strip-key b { color: var(--warn); font-weight: 500; }
+
+.phr tbody tr.cat th { font-size: 11px; color: var(--muted); font-weight: 500; letter-spacing: .06em; padding-top: 12px; background: transparent; }
+.phr tbody tr.p { cursor: pointer; }
+.phr tbody tr.p:hover td { background: var(--paper); }
+.phr tbody tr.p.on td { background: var(--hl); }
+.phr td.ph { font-family: var(--font-text); font-size: 14px; }
+.phr td.n { font-family: var(--font-num); font-variant-numeric: tabular-nums; text-align: right; width: 4.5em; }
+.phr td.n.zero { color: var(--muted); opacity: .5; }
+.phr tfoot td { font-weight: 600; font-family: var(--font-num); text-align: right; }
+.phr tfoot td:first-child { font-family: var(--font-ui); text-align: left; }
+details.pat summary { cursor: pointer; font-size: 12px; color: var(--accent); }
+details.pat textarea { width: 100%; min-height: 220px; margin-top: 8px; font-family: var(--font-text); font-size: 13px; line-height: 1.6; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); }
+details.pat .bar { display: flex; gap: 8px; margin-top: 6px; align-items: center; flex-wrap: wrap; }
+
+/* 比較本体 */
+.cmp { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.cmp-head, .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cmp-head { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; }
+.cmp-head div { padding: 10px 18px; font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.cmp-head div + div, .cell + .cell { border-left: 1px solid var(--line); }
+.cmp-head .dot, .cell-tag .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.row { border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row.kind-h { background: var(--paper); }
+.cell { padding: 14px 18px; min-width: 0; font-family: var(--font-text); font-size: 15px; line-height: 1.95; overflow-wrap: anywhere; }
+.cell-tag { display: none; }
+.cell .h { font-weight: 600; }
+.cell .h2 { font-size: 18px; }
+.cell .h3 { font-size: 16px; }
+.cell .h4 { font-size: 15px; }
+.cell .li { position: relative; padding-left: 1.1em; }
+.cell .li::before { content: "・"; position: absolute; left: -.2em; color: var(--muted); }
+.badge { display: inline-block; font-family: var(--font-ui); font-size: 11px; line-height: 1.5; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); margin-left: 6px; vertical-align: 2px; white-space: nowrap; }
+.badge.same { border-style: dashed; }
+.cell.same .txt { color: var(--muted); }
+.cell .gone { font-family: var(--font-ui); font-size: 12px; color: var(--del-fg); margin-bottom: 4px; }
+.cell .new { font-family: var(--font-ui); font-size: 12px; color: var(--ins-fg); margin-bottom: 4px; }
+.cell .na { color: var(--line); }
+.empty { padding: 32px; text-align: center; color: var(--muted); font-family: var(--font-ui); }
+
+ins { background: var(--ins-bg); color: var(--ins-fg); text-decoration: none; border-radius: 2px; padding: 0 1px; }
+del { background: var(--del-bg); color: var(--del-fg); text-decoration: line-through; text-decoration-thickness: 1px; border-radius: 2px; padding: 0 1px; }
+mark.ai { background: linear-gradient(transparent 58%, var(--hl) 58%); color: inherit; padding: 0; }
+ins mark.ai { background: linear-gradient(var(--ins-bg) 58%, var(--hl) 58%); }
+mark.ai.on { background: var(--hl-strong); border-radius: 2px; box-shadow: 0 0 0 2px var(--hl-strong); }
+.focusing mark.ai:not(.on) { background: none; }
+.cell strong { font-weight: 600; }
+.cell code { font-family: var(--font-num); font-size: .88em; background: var(--paper); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
+.cell .lnk { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.fmtchg { outline: 1.5px dashed var(--accent); outline-offset: 1px; border-radius: 2px; }
+
+/* 比べ方の切り替え */
+.viewbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.viewbar .note { font-size: 12px; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 3px; gap: 3px; }
+.seg button { border: 0; border-radius: 6px; padding: 5px 14px; background: transparent; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); font-weight: 500; }
+
+/* 全文 */
+.full-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.full-col { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-width: 0; display: flex; flex-direction: column; }
+.full-label { padding: 10px 18px; font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.full-label .dot { width: 9px; height: 9px; border-radius: 50%; }
+.full-body.cell { position: relative; height: min(72vh, 900px); overflow-y: auto; padding: 16px 20px 40vh; border-left: 0; }
+.full-body .fb + .fb { margin-top: .9em; }
+.full-body.novel .fb + .fb { margin-top: 0; }
+.full-body.novel .fb + .fb.gap { margin-top: 1.2em; }
+.ws { color: var(--muted); opacity: .55; font-family: var(--font-num); font-size: .8em; }
+ins .ws, del .ws { opacity: 1; color: inherit; }
+.full-body .fb .h2 { margin-bottom: .2em; }
+.full-body .fb .h3 { margin-top: .6em; }
+.full-body .fb.gone-block { opacity: .8; }
+@media (max-width: 760px) {
+  .full-grid { grid-template-columns: minmax(0, 1fr); }
+  .full-body.cell { height: 60vh; padding-bottom: 30vh; }
+}
+
+/* 点数 */
+.score { gap: 16px; }
+.score-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.score-head .note { max-width: 70ch; }
+.score-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.scard { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; background: var(--paper); }
+.scard .lbl { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.scard .lbl .dot { width: 8px; height: 8px; border-radius: 50%; }
+.scard .big { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.scard .big b { font-family: var(--font-num); font-size: 40px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.scard .big small { color: var(--muted); font-size: 12px; }
+.scard .grade { font-size: 12px; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
+.scard .grade.hi { border-color: var(--warn); color: var(--warn); }
+.scard .meter { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.scard .meter i { display: block; height: 100%; border-radius: 3px; }
+.scard .delta { font-size: 12px; color: var(--muted); }
+.score-tbl td small.raw { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; font-family: var(--font-ui); }
+.rules { margin: 8px 0 0; padding-left: 1.2em; font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
+.rules b { color: var(--ink); font-weight: 500; }
+
+@media (max-width: 760px) {
+  .cmp-head { display: none; }
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .cell + .cell { border-left: 0; border-top: 1px dashed var(--line); }
+  .cell-tag { display: flex; align-items: center; gap: 6px; font-family: var(--font-ui); font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .cell { padding: 10px 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  mark.ai.on { transition: box-shadow .2s; }
+}
+</style>
+
+<script type="text/plain" id="s0">## 高専教育における3Dプリンタ活用の意義
+
+近年、ものづくり教育において3Dプリンタの活用が注目を集めています。3Dプリンタは単なる造形装置ではなく、学生の創造力と問題解決能力を育む強力な教育ツールであると言えるでしょう。本稿では、高専の機械系授業における3Dプリンタ活用の意義について、多角的な視点から考察します。
+
+### 3Dプリンタ活用の主なメリット
+
+3Dプリンタを授業に取り入れることで、以下のような効果が期待できます。
+
+- **設計と製作の往還が可能になる**:CADで設計したモデルをすぐに形にできるため、設計の妥当性を実物で検証することが可能です。
+- **試行錯誤のハードルが下がる**:従来の加工方法と比較して、失敗を恐れずに何度でも挑戦できる環境が整います。
+- **主体的な学びが促進される**:自らのアイデアが形になる体験を通じて、学習意欲の向上につながります。
+
+### 授業設計における留意点
+
+一方で、3Dプリンタを導入するだけでは十分な教育効果は得られません。重要なのは、「何を学ばせたいのか」という学習目標を明確にしたうえで、適切な課題設定を行うことです。また、造形時間や材料コストといった運用面の課題にも配慮する必要があります。さらに、積層方向による強度の異方性など、3Dプリンタ特有の特性を理解させることも欠かせません。
+
+### 今後の展望
+
+今後は、シミュレーションとの連携や、地域企業との協働など、3Dプリンタを軸とした教育の可能性がさらに広がっていくことが期待されます。教員一人ひとりが積極的に活用方法を模索し、学生にとって最適な学びの場を創出していくことが求められています。
+
+### まとめ
+
+以上のように、3Dプリンタは高専教育において大きな可能性を秘めています。学生の主体性を引き出し、実践的な技術力を養うために、今後も継続的な取り組みが重要であると考えられます。</script>
+<script type="text/plain" id="s1">## 高専教育で3Dプリンタを使う意義
+
+ものづくり教育では、近年3Dプリンタの活用が注目されています。3Dプリンタは、ものを造形するだけの装置ではありません。学生の創造力と問題解決能力を育てる教育ツールにもなります。本稿では、高専の機械系の授業で3Dプリンタを使う意義を、いくつかの観点から考えます。
+
+### 3Dプリンタを使う主な利点
+
+3Dプリンタを授業に取り入れると、次のような効果が期待できます。
+
+- **設計と製作を行き来できる**:CADで設計したモデルをすぐに形にできるので、設計が妥当かどうかを実物で確かめられます。
+- **試行錯誤しやすくなる**:従来の加工方法に比べて、失敗を恐れずに何度でも試せます。
+- **主体的に学ぶようになる**:自分のアイデアが形になる体験が、学習意欲を高めます。
+
+### 授業を設計するときの注意点
+
+ただし、3Dプリンタを導入するだけでは、十分な教育効果は得られません。まず「何を学ばせたいのか」という学習目標をはっきりさせ、それに合った課題を設定することが大切です。造形時間や材料費といった運用面の課題にも配慮が要ります。また、積層方向によって強度が変わる異方性など、3Dプリンタならではの特性を学生に理解させることも欠かせません。
+
+### 今後の展望
+
+今後は、シミュレーションとの連携や地域企業との協働など、3Dプリンタを軸にした教育の可能性がさらに広がると期待されます。教員一人ひとりが活用方法を積極的に探り、学生にとってよりよい学びの場をつくっていくことが求められます。
+
+### まとめ
+
+このように、3Dプリンタは高専教育で大きな可能性を持っています。学生の主体性を引き出し、実践的な技術力を養うために、これからも継続して取り組むことが大切です。</script>
+<script type="text/plain" id="s2">## 高専教育における3Dプリンタ活用の意義
+
+近年、ものづくり教育において3Dプリンタの活用が注目を集めています。3Dプリンタは学生の創造力と問題解決能力を育む強力な教育ツールであると言えるでしょう。本稿では、高専の機械系授業で3Dプリンタを活用する意義について考察します。
+
+### 3Dプリンタ活用の主なメリット
+
+3Dプリンタを授業に取り入れることで、以下のような効果が期待できます。
+
+- CADで設計したモデルをすぐに形にできるため、設計と製作を往還でき、設計の妥当性を実物で検証できます。
+- 従来の加工方法と比較して試行錯誤のハードルが下がり、失敗を恐れずに何度でも挑戦できる環境が整います。
+- 自らのアイデアが形になる体験を通じて主体的な学びが促進され、学習意欲の向上につながります。
+
+### 授業設計における留意点
+
+一方で、3Dプリンタを導入するだけでは十分な教育効果は得られません。「何を学ばせたいのか」という学習目標を明確にしたうえで、適切な課題を設定することが重要です。また、造形時間や材料コストといった運用面の課題にも配慮する必要があります。さらに、積層方向による強度の異方性など、3Dプリンタ特有の性質を理解させることも欠かせません。
+
+### 今後の展望
+
+今後は、シミュレーションとの連携や地域企業との協働など、3Dプリンタを軸とした教育の可能性がさらに広がっていくことが期待されます。教員一人ひとりが積極的に活用方法を模索し、学生にとって最適な学びの場を創出していくことが求められています。
+
+### まとめ
+
+以上のように、3Dプリンタは高専教育において大きな可能性を秘めています。学生の主体性を引き出し、実践的な技術力を養うために、今後も継続的な取り組みが重要であると考えられます。</script>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>推敲くらべ</h1>
+      <p>原文と2つの推敲結果を、段落ごとに並べて見比べます。色は原文からの変更を示します。</p>
+    </div>
+    <button type="button" id="swapToggle" aria-expanded="false" aria-controls="swap">文章を差し替える</button>
+  </header>
+
+  <section class="swap" id="swap" hidden>
+    <div class="swap-grid" id="swapGrid"></div>
+    <div class="swap-actions">
+      <button type="button" class="primary" id="swapApply">この3つで比べる</button>
+      <button type="button" id="swapSample">サンプルに戻す</button>
+      <button type="button" id="swapClose">閉じる</button>
+      <span class="msg">.md や .txt を選ぶか、入力欄にドラッグして読み込めます。差し替えた文章はこのブラウザにだけ保存されます。</span>
+    </div>
+  </section>
+
+  <div class="viewbar">
+    <span class="note">文章の種類</span>
+    <div class="seg" id="genreSeg" role="group" aria-label="文章の種類">
+      <button type="button" data-genre="auto">自動</button>
+      <button type="button" data-genre="expo">説明文</button>
+      <button type="button" data-genre="novel">小説</button>
+    </div>
+    <span class="note" id="genreNote"></span>
+  </div>
+
+  <div class="toolbar" role="group" aria-label="表示の切り替え">
+    <label class="chip"><input type="checkbox" id="optDiff"> 変更を色付け</label>
+    <label class="chip"><input type="checkbox" id="optDel"> 削除した文字も表示</label>
+    <label class="chip"><input type="checkbox" id="optFmt"> 太字などの書式を表示</label>
+    <label class="chip"><input type="checkbox" id="optAi"> AIっぽい表現を強調</label>
+    <label class="chip"><input type="checkbox" id="optChanged"> <span id="optChangedLabel">変更のある段落だけ</span></label>
+    <label class="num-input">長い文の目安 <input type="number" id="optTh" min="10" max="300" step="5"> 字以上</label>
+  </div>
+
+  <section class="panel score" aria-label="AIっぽさの点数">
+    <div class="score-head">
+      <h2>AIっぽさ</h2>
+      <p class="note">0〜100点。高いほどAIっぽい書き方です。一覧の表現と文の形から機械的に数えた目安で、内容のよしあしは見ていません。</p>
+    </div>
+    <div class="score-cards" id="scoreCards"></div>
+    <div class="scroll-x"><table class="stats score-tbl" id="scoreTbl"></table></div>
+    <details class="pat">
+      <summary>点数の出し方</summary>
+      <ul class="rules" id="scoreRules"></ul>
+    </details>
+  </section>
+
+  <section class="summary">
+    <div class="panel">
+      <h2>文の長さと量</h2>
+      <div class="scroll-x"><table class="stats" id="stats"></table></div>
+      <div class="strip-wrap" id="strip"></div>
+      <p class="note">見出しを除いた本文を「。」「！」「？」で区切って数えています。字数は空白を除いた文字数です。棒は1本が1文で、高さが文の長さです。</p>
+    </div>
+    <div class="panel">
+      <h2>AIっぽい表現</h2>
+      <div class="scroll-x"><table class="phr" id="phr"></table></div>
+      <p class="note">行を押すと、その表現だけを本文で強く示し、最初の箇所まで移動します。もう一度押すと元に戻ります。</p>
+      <details class="pat">
+        <summary>強調する表現を編集する</summary>
+        <textarea id="patText" spellcheck="false" aria-label="強調する表現の一覧"></textarea>
+        <div class="bar">
+          <button type="button" id="patApply">反映する</button>
+          <button type="button" id="patReset">初期の一覧に戻す</button>
+          <span class="note">1行に1つの表現。「# 」で始まる行は分類名です。文字列がそのまま一致した箇所を数えます。</span>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <div class="legend" aria-label="凡例">
+    <span><ins>追加した文字</ins></span>
+    <span><del>削除した文字</del></span>
+    <span><span class="fmtchg">書式だけ変えた文字</span></span>
+    <span><mark class="ai">AIっぽい表現</mark></span>
+    <span class="badge same" style="font-family:var(--font-ui)">原文と同じ</span>
+  </div>
+
+  <div class="viewbar">
+    <div class="seg" id="viewSeg" role="group" aria-label="比べ方">
+      <button type="button" data-view="rows" id="viewRowsBtn">段落ごと</button>
+      <button type="button" data-view="full">全文</button>
+    </div>
+    <label class="chip" id="syncChip"><input type="checkbox" id="optSync"> スクロールを連動</label>
+    <span class="note" id="viewNote"></span>
+  </div>
+
+  <section class="cmp" id="cmp" aria-label="段落ごとの比較">
+    <div class="cmp-head" id="cmpHead"></div>
+    <div id="rows"></div>
+  </section>
+
+  <section class="full" id="full" aria-label="全文の比較" hidden>
+    <div class="full-grid" id="fullGrid"></div>
+  </section>
+</div>
+
+<script>
+(function () {
+  // 以前の初期一覧(保存された一覧がこれと同じなら、新しい初期一覧に置き換える)
+  const OLD_DEFAULT_PATTERNS = [
+    '# 推量・ぼかし', 'と言えるでしょう', 'と考えられます', 'ではないでしょうか', 'かもしれません',
+    '# 「重要」の型', '重要なのは', 'ことが重要', 'ことが大切', '必要があります', '欠かせません', 'が求められ',
+    '# 決まった接続語', '一方で', 'さらに、', 'また、', '以上のように', 'このように', '近年、',
+    '# 期待・見通し', '期待されます', '期待できます', '可能性を秘め',
+    '# 硬い・大げさな語', '強力な', '最適な', '創出', '模索', '多角的な', '注目を集め', '単なる',
+    '# 決まった導入', '本稿では', '以下のような', 'について考察'
+  ].join('\n');
+  const DEFAULT_PATTERNS = [
+    '# 推量・ぼかし', 'と言えるでしょう', 'と考えられます', 'ではないでしょうか', 'かもしれません',
+    '# 「重要」の型', '重要なのは', 'ことが重要', 'ことが大切', '必要があります', '欠かせません', 'が求められ',
+    '# 決まった接続語', '一方で', 'さらに、', 'また、', '以上のように', 'このように', '近年、',
+    '# 期待・見通し', '期待されます', '期待できます', '可能性を秘め',
+    '# 硬い・大げさな語', '強力な', '最適な', '創出', '模索', '多角的な', '注目を集め', '単なる',
+    '多様な', '顕著', '持続的', '最新の', '代表的な', '効率よく',
+    '# 決まった導入', '本稿では', '以下のような', 'について考察', 'を指します',
+    '# カタカナの決まり文句', 'アプローチ', 'メカニズム', 'ソリューション'
+  ].join('\n');
+  const DEFAULT_NOVEL = [
+    '# 決まった修飾', '思わず', '静かに', 'ゆっくりと', 'そっと', '不意に', 'ふと', 'わずかに', 'まるで', '軽やかな',
+    '# 決まった比喩・言い回し', 'のように', 'かのように', '切り裂くように', '吸い込まれるように', '息を呑', '息をの',
+    '胸が高鳴', '胸の奥', '心臓が跳ね', '肩が跳ね', '背筋が凍', '時が止まった', '悪戯っぽく', 'いたずらっぽく',
+    '# 気持ちの説明', '驚いた', '驚きを', '不安になっ', '不安を覚え', '安堵し', '恐怖を感じ', '胸が締め付け',
+    '戸惑っ', '戸惑い', '嬉しかった', '悲しかった', '感じた', '覚えた', '気がした',
+    '# 記号', '――', '……'
+  ].join('\n');
+  const SAMPLE = [
+    { label: '原文', text: document.getElementById('s0').textContent.trim() },
+    { label: 'A:スキルなし', text: document.getElementById('s1').textContent.trim() },
+    { label: 'B:スキルあり', text: document.getElementById('s2').textContent.trim() }
+  ];
+  const COLORS = ['var(--c0)', 'var(--c1)', 'var(--c2)'];
+  const KEY = 'suikou-kurabe-v1';
+
+  function loadSaved() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } }
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ docs: state.docs, patternsText: state.patternsText, patternsNovel: state.patternsNovel, genreChoice: state.genreChoice, threshold: state.threshold, opts: state.opts }));
+    } catch (e) { /* 保存できない環境では何もしない */ }
+  }
+  const saved = loadSaved();
+  const state = {
+    docs: (saved && Array.isArray(saved.docs) && saved.docs.length === 3) ? saved.docs : SAMPLE.map(d => ({ ...d })),
+    patternsText: (saved && typeof saved.patternsText === 'string' && saved.patternsText !== OLD_DEFAULT_PATTERNS) ? saved.patternsText : DEFAULT_PATTERNS,
+    patternsNovel: (saved && typeof saved.patternsNovel === 'string') ? saved.patternsNovel : DEFAULT_NOVEL,
+    genreChoice: (saved && ['auto', 'expo', 'novel'].includes(saved.genreChoice)) ? saved.genreChoice : 'auto',
+    genre: 'expo',
+    threshold: (saved && saved.threshold) || 50,
+    opts: Object.assign({ diff: true, del: true, fmt: true, ai: true, changed: false, view: 'rows', sync: true }, (saved && saved.opts) || {}),
+    focus: -1
+  };
+
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clen = s => Array.from(s).length;
+
+  /* ---- 表現の一覧 ---- */
+  function parsePatterns(txt) {
+    const list = []; let cat = 'その他';
+    txt.split(/\r?\n/).forEach(l => {
+      const t = l.trim(); if (!t) return;
+      if (t.startsWith('#')) { cat = t.replace(/^#+\s*/, '') || 'その他'; return; }
+      if (!list.some(p => p.phrase === t)) list.push({ cat, phrase: t });
+    });
+    return list;
+  }
+  let PATS = [], PAT_ORDER = [];
+  const curPatterns = () => state.genre === 'novel' ? state.patternsNovel : state.patternsText;
+  const defPatterns = () => state.genre === 'novel' ? DEFAULT_NOVEL : DEFAULT_PATTERNS;
+  function setPatterns() {
+    PATS = parsePatterns(curPatterns());
+    PAT_ORDER = PATS.map((_, i) => i).sort((a, b) => PATS[b].phrase.length - PATS[a].phrase.length);
+  }
+  function findMarks(text) {
+    const at = new Int16Array(text.length).fill(-1);
+    const counts = new Array(PATS.length).fill(0);
+    for (const k of PAT_ORDER) {
+      const ph = PATS[k].phrase, L = ph.length; let from = 0, i;
+      while ((i = text.indexOf(ph, from)) !== -1) {
+        let free = true;
+        for (let q = i; q < i + L; q++) if (at[q] !== -1) { free = false; break; }
+        if (free) { for (let q = i; q < i + L; q++) at[q] = k; counts[k]++; from = i + L; }
+        else from = i + 1;
+      }
+    }
+    return { at, counts };
+  }
+
+  /* ---- Markdown を段落に分ける ---- */
+  // 書式のビット: 1 太字 / 2 斜体 / 4 コード / 8 リンク / 16 取り消し線
+  const FMT_NAMES = [[1, '太字'], [2, '斜体'], [4, 'コード'], [8, 'リンク'], [16, '取り消し線']];
+  const fmtName = f => FMT_NAMES.filter(([b]) => f & b).map(([, n]) => n).join('・') || 'なし';
+  // インラインの Markdown を、記号を除いた文字列と1文字ごとの書式に分ける
+  function parseInline(s) {
+    const chars = [], fmt = []; let f = 0, i = 0;
+    const put = (str, ff) => { for (const ch of str) { chars.push(ch); fmt.push(ff); } };
+    while (i < s.length) {
+      const c = s[i];
+      if (c === '\\' && i + 1 < s.length && /[\\`*_~\[\]()#!-]/.test(s[i + 1])) { put(s[i + 1], f); i += 2; continue; }
+      if (c === '`') { const e = s.indexOf('`', i + 1); if (e !== -1) { put(s.slice(i + 1, e), f | 4); i = e + 1; continue; } }
+      if (c === '[') {
+        const m = s.slice(i).match(/^\[([^\]]*)\]\(([^)]*)\)/);
+        if (m) { const inner = parseInline(m[1]); inner.chars.forEach((ch, k) => { chars.push(ch); fmt.push(f | inner.fmt[k] | 8); }); i += m[0].length; continue; }
+      }
+      const two = s.substr(i, 2);
+      if (two === '**' || two === '__' || two === '~~') {
+        const bit = two === '~~' ? 16 : 1;
+        if (f & bit) { f &= ~bit; i += 2; continue; }
+        if (s.indexOf(two, i + 2) !== -1) { f |= bit; i += 2; continue; }
+      }
+      if (c === '*' || c === '_') {
+        const prev = s[i - 1] || '', next = s[i + 1] || '';
+        const inWord = c === '_' && /[A-Za-z0-9]/.test(prev) && /[A-Za-z0-9]/.test(next);
+        if (!inWord) {
+          if (f & 2) { f &= ~2; i++; continue; }
+          if (next && next !== ' ' && s.indexOf(c, i + 1) !== -1) { f |= 2; i++; continue; }
+        }
+      }
+      const ch = String.fromCodePoint(s.codePointAt(i)); chars.push(ch); fmt.push(f); i += ch.length;
+    }
+    return { chars, fmt, text: chars.join('') };
+  }
+  function parseBlocks(md) {
+    const out = []; let para = null;
+    md.replace(/\r\n?/g, '\n').split('\n').forEach(line => {
+      const t = line.trim(); let m;
+      if (!t) { para = null; return; }
+      if ((m = t.match(/^(#{1,6})\s+(.*)$/))) { out.push({ kind: 'h', level: m[1].length, raw: m[2] }); para = null; return; }
+      // 記号や番号の見出し(■ / 【】 / 「1.」「(1)」で始まる短い行)。記号も差分に出すため行ごと残す
+      const short = !/。/.test(t) && clen(t) <= 40;
+      if (/^[■□◆◇▼▶]/.test(t)) { out.push({ kind: 'h', level: 2, raw: t, mark: true }); para = null; return; }
+      if (/^【[^】]+】$/.test(t)) { out.push({ kind: 'h', level: 3, raw: t, mark: true }); para = null; return; }
+      if (short && /^\d+[.．]\s*\S/.test(t)) { out.push({ kind: 'h', level: 3, raw: t, mark: true }); para = null; return; }
+      if (short && /^[(（]\d+[)）]\s*\S/.test(t)) { out.push({ kind: 'h', level: 4, raw: t, mark: true }); para = null; return; }
+      if ((m = t.match(/^(?:[-*+]|\d+[.)])\s+(.*)$/))) { out.push({ kind: 'li', raw: m[1] }); para = null; return; }
+      if ((m = t.match(/^[・●○]\s*(.+)$/))) { out.push({ kind: 'li', raw: m[1] }); para = null; return; }
+      if (para) { para.raw += (/[A-Za-z0-9]$/.test(para.raw) && /^[A-Za-z0-9]/.test(t) ? ' ' : '') + t; }
+      else { para = { kind: 'p', raw: t }; out.push(para); }
+    });
+    out.forEach(b => { const p = parseInline(b.raw); b.text = p.text; b.fmt = p.fmt; b.g = grams(b.text); b.gap = true; });
+    return out;
+  }
+  // 小説: 1行を1つの単位にし、行頭の字下げは残す。空行の後の行には gap を付ける
+  function parseNovel(txt) {
+    const out = []; let blank = true;
+    txt.replace(/\r\n?/g, '\n').split('\n').forEach(line => {
+      const t = line.replace(/\s+$/, '');
+      if (!t.trim()) { blank = true; return; }
+      out.push({ kind: 'p', text: t, fmt: new Array(clen(t)).fill(0), g: grams(t), gap: blank });
+      blank = false;
+    });
+    return out;
+  }
+  function detectGenre(txt) {
+    if (/^#{1,6}\s/m.test(txt)) return 'expo';
+    const lines = txt.split(/\r?\n/).filter(l => l.trim());
+    if (!lines.length) return 'expo';
+    // 見出しや番号・箇条書きの記号で始まる行が多ければ、字下げがあっても説明文とみる
+    const struct = lines.filter(l => /^[ 　]*([■□◆◇▼▶●・]|【|\d+[.．]\s*\S|[(（]\d+[)）]|[-*+]\s)/.test(l)).length;
+    if (struct >= 3 && struct / lines.length >= 0.1) return 'expo';
+    const dlg = lines.filter(l => /^[ 　]*[「『]/.test(l)).length;
+    const ind = lines.filter(l => /^[ 　]/.test(l)).length;
+    return (dlg / lines.length >= 0.1 || ind / lines.length >= 0.3) ? 'novel' : 'expo';
+  }
+  const unitName = kind => state.genre === 'novel' ? '行' : KIND_NAME[kind];
+
+  /* ---- 段落の対応付け ---- */
+  function grams(s) {
+    const c = Array.from(s.replace(/\s/g, '')); const m = new Map(); let n = 0;
+    if (c.length === 1) { m.set(c[0], 1); n = 1; }
+    for (let i = 0; i < c.length - 1; i++) { const g = c[i] + c[i + 1]; m.set(g, (m.get(g) || 0) + 1); n++; }
+    return { m, n };
+  }
+  function sim(a, b) {
+    if (!a.n || !b.n) return 0;
+    let inter = 0;
+    for (const [g, k] of a.m) { const k2 = b.m.get(g); if (k2) inter += Math.min(k, k2); }
+    return 2 * inter / (a.n + b.n);
+  }
+  function score(o, v) {
+    if ((o.kind === 'h') !== (v.kind === 'h')) return -1;
+    const s = sim(o.g, v.g);
+    return s >= 0.25 ? s : -1;
+  }
+  function align(O, V) {
+    const n = O.length, m = V.length, W = m + 1;
+    const dp = new Float64Array((n + 1) * W), sc = new Float64Array(n * m);
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) sc[i * m + j] = score(O[i], V[j]);
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+      let best = Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
+      const s = sc[i * m + j]; if (s >= 0) best = Math.max(best, s + dp[(i + 1) * W + j + 1]);
+      dp[i * W + j] = best;
+    }
+    const seq = []; let i = 0, j = 0; const eq = (x, y) => Math.abs(x - y) < 1e-9;
+    while (i < n || j < m) {
+      if (i < n && j < m) {
+        const s = sc[i * m + j];
+        if (s >= 0 && eq(dp[i * W + j], s + dp[(i + 1) * W + j + 1])) { seq.push({ o: i, v: j }); i++; j++; continue; }
+      }
+      if (j < m && (i >= n || eq(dp[i * W + j], dp[i * W + j + 1]))) { seq.push({ v: j }); j++; continue; }
+      seq.push({ o: i }); i++;
+    }
+    return seq;
+  }
+  function placement(seq, n) {
+    const before = Array.from({ length: n + 1 }, () => []), match = new Array(n).fill(null); let pending = [];
+    seq.forEach(op => {
+      if ('o' in op) { before[op.o] = pending; pending = []; match[op.o] = ('v' in op) ? op.v : null; }
+      else pending.push(op.v);
+    });
+    before[n] = pending;
+    return { before, match };
+  }
+
+  /* ---- 文字単位の差分 ---- */
+  function diffChars(a0, b0) {
+    if (a0 === b0) return [{ t: 'eq', s: a0 }];
+    const a = Array.from(a0), b = Array.from(b0); const ops = [];
+    const push = (t, s) => { const last = ops[ops.length - 1]; if (last && last.t === t) last.s += s; else ops.push({ t, s }); };
+    let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++;
+    let x = 0; while (x < a.length - p && x < b.length - p && a[a.length - 1 - x] === b[b.length - 1 - x]) x++;
+    const A = a.slice(p, a.length - x), B = b.slice(p, b.length - x), n = A.length, m = B.length;
+    if (p) push('eq', a.slice(0, p).join(''));
+    if (n * m > 4e6) { if (n) push('del', A.join('')); if (m) push('ins', B.join('')); }
+    else {
+      const W = m + 1, dp = new Uint32Array((n + 1) * W);
+      for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+        dp[i * W + j] = A[i] === B[j] ? dp[(i + 1) * W + j + 1] + 1 : Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
+      let i = 0, j = 0;
+      while (i < n || j < m) {
+        if (i < n && j < m && A[i] === B[j]) { push('eq', A[i]); i++; j++; }
+        else if (j >= m || (i < n && dp[(i + 1) * W + j] >= dp[i * W + j + 1])) { push('del', A[i]); i++; }
+        else { push('ins', B[j]); j++; }
+      }
+    }
+    if (x) push('eq', a.slice(a.length - x).join(''));
+    return cleanup(ops);
+  }
+  // 変更にはさまれた1〜2字の一致は、変更の塊に含めて読みやすくする
+  function cleanup(ops) {
+    for (let iter = 0; iter < 4; iter++) {
+      let changed = false; const out = []; let d = '', ins = '';
+      const flush = () => { if (d) out.push({ t: 'del', s: d }); if (ins) out.push({ t: 'ins', s: ins }); d = ''; ins = ''; };
+      for (let k = 0; k < ops.length; k++) {
+        const o = ops[k];
+        if (o.t === 'del') { d += o.s; continue; }
+        if (o.t === 'ins') { ins += o.s; continue; }
+        const next = ops[k + 1];
+        if (clen(o.s) <= 2 && (d || ins) && next && next.t !== 'eq') { d += o.s; ins += o.s; changed = true; continue; }
+        flush(); out.push(o);
+      }
+      flush(); ops = out;
+      if (!changed) break;
+    }
+    return ops;
+  }
+
+  /* ---- 数値 ---- */
+  function stats(blocks) {
+    const sents = [];
+    blocks.filter(b => b.kind !== 'h').forEach(b => {
+      b.text.split(/(?<=[。！？!?])/).forEach(s => { const t = s.replace(/\s/g, ''); if (t) sents.push(t); });
+    });
+    const lens = sents.map(clen);
+    const total = lens.reduce((a, b) => a + b, 0);
+    const counts = new Array(PATS.length).fill(0);
+    blocks.forEach(b => findMarks(b.text).counts.forEach((c, k) => { counts[k] += c; }));
+    return {
+      sents, lens, n: lens.length, total, avg: lens.length ? total / lens.length : 0,
+      max: lens.length ? Math.max(...lens) : 0, over: lens.filter(l => l >= state.threshold).length,
+      counts, ai: counts.reduce((a, b) => a + b, 0)
+    };
+  }
+
+  /* ---- 描画 ---- */
+  let model = null;
+  function build() {
+    state.genre = state.genreChoice === 'auto' ? detectGenre(state.docs[0].text) : state.genreChoice;
+    setPatterns();
+    const B = state.docs.map(d => state.genre === 'novel' ? parseNovel(d.text) : parseBlocks(d.text));
+    const n = B[0].length;
+    const P = [1, 2].map(v => placement(align(B[0], B[v]), n));
+    const rows = [];
+    for (let i = 0; i <= n; i++) {
+      const ia = P[0].before[i], ib = P[1].before[i];
+      for (let k = 0; k < Math.max(ia.length, ib.length); k++) rows.push({ o: null, v: [ia[k] ?? null, ib[k] ?? null] });
+      if (i < n) rows.push({ o: i, v: [P[0].match[i], P[1].match[i]] });
+    }
+    rows.forEach(r => {
+      r.diff = r.v.map((j, k) => (r.o !== null && j !== null) ? diffChars(B[0][r.o].text, B[k + 1][j].text) : null);
+      r.textSame = r.diff.map(d => d !== null && d.length === 1 && d[0].t === 'eq');
+      r.kindSame = r.v.map((j, k) => r.o !== null && j !== null && B[0][r.o].kind === B[k + 1][j].kind);
+      r.fchg = r.v.map((j, k) => r.diff[k] !== null && fmtChanged(B[0][r.o], B[k + 1][j], r.diff[k]));
+      r.same = [0, 1].map(k => r.textSame[k] && r.kindSame[k] && !r.fchg[k]);
+      r.changed = !r.same[0] || !r.same[1];
+    });
+    model = { B, rows };
+  }
+
+  function fmtChanged(ob, vb, ops) {
+    let oi = 0, vi = 0;
+    for (const op of ops) {
+      const n = clen(op.s);
+      if (op.t === 'eq') { for (let q = 0; q < n; q++) if (ob.fmt[oi + q] !== vb.fmt[vi + q]) return true; oi += n; vi += n; }
+      else if (op.t === 'del') oi += n; else vi += n;
+    }
+    return false;
+  }
+  // AI表現の位置を1文字ごとの配列にする
+  function charMarks(text) {
+    if (!state.opts.ai) return null;
+    const { at } = findMarks(text); const arr = []; let off = 0;
+    for (const ch of text) { arr.push(at[off]); off += ch.length; }
+    return arr;
+  }
+  // 1文字ずつの情報: k=eq|ins|del, f=表示する書式, of=原文の書式(書式の変更を見るとき), m=AI表現
+  function soloItems(b, k) {
+    const m = k === 'del' ? null : charMarks(b.text);
+    return Array.from(b.text).map((ch, i) => ({ ch, k, f: b.fmt[i], m: m ? m[i] : -1 }));
+  }
+  function diffItems(ob, vb, ops) {
+    const m = charMarks(vb.text), items = []; let oi = 0, vi = 0;
+    for (const op of ops) for (const ch of op.s) {
+      if (op.t === 'eq') { items.push({ ch, k: 'eq', f: vb.fmt[vi], of: ob.fmt[oi], m: m ? m[vi] : -1 }); oi++; vi++; }
+      else if (op.t === 'ins') { items.push({ ch, k: 'ins', f: vb.fmt[vi], m: m ? m[vi] : -1 }); vi++; }
+      else { items.push({ ch, k: 'del', f: ob.fmt[oi], m: -1 }); oi++; }
+    }
+    return items;
+  }
+  function renderItems(items) {
+    const o = state.opts, runs = [];
+    for (const it of items) {
+      let k = it.k;
+      if (!o.diff && k === 'ins') k = 'eq';
+      if (k === 'del' && !(o.diff && o.del)) continue;
+      const f = o.fmt ? it.f : 0;
+      const fc = (o.diff && o.fmt && k === 'eq' && it.of !== undefined && it.of !== it.f) ? it.of : -1;
+      const m = o.ai ? it.m : -1;
+      const last = runs[runs.length - 1];
+      if (last && last.k === k && last.f === f && last.fc === fc && last.m === m) last.s += it.ch;
+      else runs.push({ k, f, fc, m, s: it.ch });
+    }
+    return runs.map(r => {
+      let h = esc(r.s);
+      if (state.genre === 'novel') h = h.replace(/ /g, '<span class="ws">␣</span>').replace(/　/g, '<span class="ws">□</span>');
+      if (r.f & 4) h = `<code>${h}</code>`;
+      if (r.f & 16) h = `<s>${h}</s>`;
+      if (r.f & 2) h = `<em>${h}</em>`;
+      if (r.f & 1) h = `<strong>${h}</strong>`;
+      if (r.f & 8) h = `<span class="lnk">${h}</span>`;
+      if (r.m >= 0) h = `<mark class="ai" data-p="${r.m}" title="${esc(PATS[r.m].cat + '：' + PATS[r.m].phrase)}">${h}</mark>`;
+      if (r.fc >= 0) h = `<span class="fmtchg" title="${esc('書式の変更:' + fmtName(r.fc) + ' → ' + fmtName(r.f))}">${h}</span>`;
+      if (r.k === 'ins') h = `<ins>${h}</ins>`;
+      if (r.k === 'del') h = `<del>${h}</del>`;
+      return h;
+    }).join('');
+  }
+  function wrapKind(b, inner) {
+    if (b.kind === 'h') return `<div class="h h${Math.min(b.level, 4)}">${inner}</div>`;
+    if (b.kind === 'li') return `<div class="li">${inner}</div>`;
+    return `<div>${inner}</div>`;
+  }
+  const KIND_NAME = { h: '見出し', li: '箇条書き', p: '段落' };
+  function tag(k) { return `<span class="cell-tag"><span class="dot" style="background:${COLORS[k]}"></span>${esc(state.docs[k].label)}</span>`; }
+
+  function renderRows() {
+    const { B, rows } = model;
+    document.getElementById('cmpHead').innerHTML = state.docs.map((d, k) =>
+      `<div><span class="dot" style="background:${COLORS[k]}"></span>${esc(d.label)}</div>`).join('');
+    const list = state.opts.changed ? rows.filter(r => r.changed) : rows;
+    if (!list.length) {
+      document.getElementById('rows').innerHTML = `<div class="empty">${rows.length ? '変更のある箇所はありません。' : '比べる文章がありません。「文章を差し替える」から入力してください。'}</div>`;
+      return;
+    }
+    document.getElementById('rows').innerHTML = list.map(r => {
+      const ob = r.o !== null ? B[0][r.o] : null;
+      const kind = (ob || B[1][r.v[0]] || B[2][r.v[1]]).kind;
+      let cells = `<div class="cell">${tag(0)}${ob ? wrapKind(ob, renderItems(soloItems(ob, 'eq'))) : '<span class="na">—</span>'}</div>`;
+      r.v.forEach((j, k) => {
+        const vb = j !== null ? B[k + 1][j] : null;
+        let inner, cls = 'cell';
+        if (!ob && !vb) inner = '<span class="na">—</span>';
+        else if (!vb) inner = `<div class="gone">原文のこの${unitName(ob.kind)}はありません</div>` + (state.opts.diff && state.opts.del ? wrapKind(ob, renderItems(soloItems(ob, 'del'))) : '');
+        else if (!ob) inner = `<div class="new">原文にない${unitName(vb.kind)}</div>` + wrapKind(vb, renderItems(soloItems(vb, 'ins')));
+        else {
+          const items = state.opts.diff ? diffItems(ob, vb, r.diff[k]) : soloItems(vb, 'eq');
+          let badges = '';
+          if (r.same[k]) { cls += ' same'; badges = '<span class="badge same">原文と同じ</span>'; }
+          else {
+            if (!r.kindSame[k]) badges += `<span class="badge">${KIND_NAME[ob.kind]}→${KIND_NAME[vb.kind]}</span>`;
+            if (r.textSame[k] && r.fchg[k]) badges += '<span class="badge">書式だけ変更</span>';
+          }
+          inner = wrapKind(vb, `<span class="txt">${renderItems(items)}</span>${badges}`);
+        }
+        cells += `<div class="${cls}">${tag(k + 1)}${inner}</div>`;
+      });
+      return `<div class="row kind-${kind}${r.changed ? ' changed' : ''}">${cells}</div>`;
+    }).join('');
+    applyFocus(false);
+  }
+
+  function renderSummary() {
+    const S = model.B.map(stats);
+    const head = '<thead><tr><th></th>' + state.docs.map((d, k) => `<th><span class="dot" style="background:${COLORS[k]}"></span>${esc(d.label)}</th>`).join('') + '</tr></thead>';
+    const metrics = [
+      ['文数', 'n', '文', 0], ['平均の文長', 'avg', '字', 1], ['最長の文', 'max', '字', 0],
+      ['総字数', 'total', '字', 0], [`長い文(${state.threshold}字以上)`, 'over', '文', 0], ['AIっぽい表現', 'ai', '件', 0]
+    ];
+    const body = metrics.map(([name, key, unit, dec]) => {
+      const vals = S.map(s => s[key]); const mx = Math.max(...vals, 1);
+      return `<tr><th scope="row">${name}</th>` + vals.map((v, k) => {
+        let delta = '';
+        if (k > 0) { const d = v - vals[0]; delta = `<span class="delta">${d === 0 ? '±0' : (d > 0 ? '+' : '−') + Math.abs(d).toFixed(dec)}</span>`; }
+        return `<td><div class="num">${v.toFixed(dec)}<small>${unit}</small>${delta}</div><div class="bar"><i style="width:${(v / mx * 100).toFixed(1)}%;background:${COLORS[k]}"></i></div></td>`;
+      }).join('') + '</tr>';
+    }).join('');
+    document.getElementById('stats').innerHTML = head + '<tbody>' + body + '</tbody>';
+    renderScore(S);
+
+    const maxLen = Math.max(state.threshold * 1.15, ...S.map(s => s.max), 1);
+    document.getElementById('strip').innerHTML = S.map((s, k) =>
+      `<div class="strip-row"><span class="lbl" title="${esc(state.docs[k].label)}">${esc(state.docs[k].label)}</span><div class="strip" role="img" aria-label="${esc(state.docs[k].label)}の文の長さ: ${s.lens.join('、')}字">` +
+      s.lens.map((l, i) => `<i class="${l >= state.threshold ? 'over' : ''}" style="height:${(l / maxLen * 100).toFixed(1)}%;background:${COLORS[k]}" title="${l}字:${esc(s.sents[i])}"></i>`).join('') +
+      `<span class="th" style="bottom:${(state.threshold / maxLen * 100).toFixed(1)}%"></span></div></div>`).join('') +
+      `<div class="strip-key"><span>破線 = ${state.threshold}字</span><span><b>■</b> 目安を超えた文</span><span>棒にカーソルを合わせると文が出ます</span></div>`;
+
+    let rows = '', lastCat = null, any = false;
+    PATS.forEach((p, k) => {
+      const c = S.map(s => s.counts[k]);
+      if (!c.some(Boolean)) return;
+      any = true;
+      if (p.cat !== lastCat) { rows += `<tr class="cat"><th colspan="4">${esc(p.cat)}</th></tr>`; lastCat = p.cat; }
+      rows += `<tr class="p${state.focus === k ? ' on' : ''}" data-p="${k}" tabindex="0" aria-pressed="${state.focus === k}"><td class="ph">${esc(p.phrase)}</td>` +
+        c.map(v => `<td class="n${v ? '' : ' zero'}">${v}</td>`).join('') + '</tr>';
+    });
+    const phHead = '<thead><tr><th>表現</th>' + state.docs.map((d, k) => `<th style="text-align:right"><span class="dot" style="background:${COLORS[k]}"></span>${esc(d.label)}</th>`).join('') + '</tr></thead>';
+    document.getElementById('phr').innerHTML = any
+      ? phHead + '<tbody>' + rows + '</tbody><tfoot><tr><td>合計</td>' + S.map(s => `<td>${s.ai}</td>`).join('') + '</tr></tfoot>'
+      : '<tbody><tr><td class="note">一覧の表現は見つかりませんでした。</td></tr></tbody>';
+  }
+
+  /* ---- AIっぽさの点数 ---- */
+  const clamp01 = x => Math.max(0, Math.min(1, x));
+  function aiScore(st, blocks) {
+    const dens = st.total ? st.ai / st.total * 1000 : 0;
+    const per1k = n => st.total ? n / st.total * 1000 : 0;
+    const allText = blocks.map(b => b.text).join('\n');
+    const lis = blocks.filter(b => b.kind === 'li');
+    const boldLi = lis.filter(b => b.fmt.length && (b.fmt[0] & 1)).length;
+    const heads = blocks.filter(b => b.kind === 'h');
+    const markHeads = heads.filter(b => b.mark).length;
+    const lastHead = heads[heads.length - 1];
+    const closingHead = !!lastHead && /まとめ|おわりに|終わりに|結論|結び|展望|今後/.test(lastHead.text);
+    const lastBody = [...blocks].reverse().find(b => b.kind !== 'h');
+    const CLOSE_RE = /^(以上のように|以上から|このように|まとめると|総じて|いずれにしても)/;
+    const closingPhrase = !!lastBody && (CLOSE_RE.test(lastBody.text) || /今後(は|も|の)/.test(lastBody.text));
+    const koto = st.n ? st.sents.reduce((a, s) => a + (s.match(/こと/g) || []).length, 0) / st.n : 0;
+    const longRatio = st.n ? st.over / st.n : 0;
+    // 括弧での言い換え・用語の補足と、かぎ括弧で囲んだ短い用語
+    const paren = (allText.match(/[（(][^）)\n]{1,40}[）)]/g) || []).length + (allText.match(/「[^」\n]{1,20}」/g) || []).length;
+    // 「約2.0℃〜3.0℃」のような幅をもたせた数値
+    const ranges = (allText.match(/約\s*\d|\d[^\d\s。、]{0,3}[〜~～]\s*\d/g) || []).length;
+    // 主語のぼやけた受け身で終わる文(「〜されています」「〜が求められています」など)
+    const passive = st.sents.filter(s => /(され|られ)(ています|ている|ており|ます|る|ました|た)[。！？]?$/.test(s)).length;
+    const passiveRatio = st.n ? passive / st.n : 0;
+    const headR = Math.max(lis.length ? boldLi / lis.length : 0, Math.min(markHeads / 3, 1));
+    const shape = [];
+    if (markHeads) shape.push(`記号・番号つきの見出し ${markHeads}個`);
+    if (lis.length) shape.push(`箇条書き ${lis.length}項目(太字始まり ${boldLi})`);
+    if (closingHead) shape.push(`最後の見出し「${lastHead.text}」`);
+    if (closingPhrase) { const m = lastBody.text.match(CLOSE_RE); shape.push(m ? `「${m[1]}」で締める` : '最後の段落に「今後」'); }
+    const items = [
+      { name: 'AI表現の密度', w: 25, r: clamp01(dens / 35), raw: `${dens.toFixed(1)}件/1000字` },
+      { name: '平均の文長', w: 10, r: clamp01((st.avg - 30) / 30), raw: `${st.avg.toFixed(1)}字` },
+      { name: '長い文の割合', w: 10, r: clamp01(longRatio / 0.5), raw: `${Math.round(longRatio * 100)}%(${state.threshold}字以上)` },
+      { name: '「こと」の多さ', w: 5, r: clamp01(koto / 0.5), raw: `1文あたり${koto.toFixed(2)}回` },
+      { name: '主語のぼやけた受け身', w: 15, r: clamp01(passiveRatio / 0.4), raw: `${passive}/${st.n}文(${Math.round(passiveRatio * 100)}%)` },
+      { name: '括弧での補足', w: 10, r: clamp01(per1k(paren) / 10), raw: `${per1k(paren).toFixed(1)}回/1000字` },
+      { name: '幅をもたせた数値', w: 5, r: clamp01(per1k(ranges) / 4), raw: `${ranges}か所` },
+      { name: '型どおりの構成', w: 20, r: headR * 0.4 + Math.min(lis.length / 3, 1) * 0.2 + (closingHead ? 0.2 : 0) + (closingPhrase ? 0.2 : 0), raw: shape.join('、') || '該当なし' }
+    ];
+    items.forEach(i => { i.pts = i.w * i.r; });
+    return { total: Math.round(items.reduce((a, i) => a + i.pts, 0)), items };
+  }
+  function aiScoreNovel(st, blocks) {
+    const per1k = n => st.total ? n / st.total * 1000 : 0;
+    let deco = 0, feel = 0, sym = 0;
+    PATS.forEach((p, k) => { const c = st.counts[k]; if (/記号/.test(p.cat)) sym += c; else if (/気持ち/.test(p.cat)) feel += c; else deco += c; });
+    const ruby = blocks.reduce((a, b) => a + (b.text.match(/[一-龯々〆ヵヶ]+[（(][ぁ-んァ-ヶー]+[）)]/g) || []).length, 0);
+    sym += ruby;
+    // 地の文(「」『』で始まらない行)の文末1文字を並べる
+    const ends = [];
+    blocks.forEach(b => {
+      const t = b.text.trim(); if (/^[「『（(]/.test(t)) return;
+      t.split(/(?<=[。！？!?])/).forEach(s => {
+        const m = s.replace(/\s/g, '').replace(/[。！？!?」』）)―…—]+$/, '');
+        if (m) ends.push(Array.from(m).pop());
+      });
+    });
+    let same = 0, run = 1, maxRun = ends.length ? 1 : 0;
+    for (let i = 1; i < ends.length; i++) { if (ends[i] === ends[i - 1]) { same++; run++; maxRun = Math.max(maxRun, run); } else run = 1; }
+    const ratio = ends.length > 1 ? same / (ends.length - 1) : 0;
+    const freq = {}; ends.forEach(e => { freq[e] = (freq[e] || 0) + 1; });
+    const top = Object.entries(freq).sort((a, b) => b[1] - a[1])[0];
+    const items = [
+      { name: '決まった修飾・比喩', w: 35, r: clamp01(per1k(deco) / 15), raw: `${per1k(deco).toFixed(1)}件/1000字` },
+      { name: '気持ちの説明しすぎ', w: 25, r: clamp01(per1k(feel) / 6), raw: `${per1k(feel).toFixed(1)}件/1000字` },
+      { name: '文末の単調さ', w: 20, r: clamp01((ratio - 0.5) / 0.4), raw: ends.length ? `同じ文末が続く割合 ${Math.round(ratio * 100)}%、最長${maxRun}文連続、「${top[0]}」で終わる文が${Math.round(top[1] / ends.length * 100)}%` : '地の文なし' },
+      { name: '記号の多用', w: 20, r: clamp01(per1k(sym) / 12), raw: `${per1k(sym).toFixed(1)}回/1000字(読み仮名の括弧 ${ruby}回を含む)` }
+    ];
+    items.forEach(i => { i.pts = i.w * i.r; });
+    return { total: Math.round(items.reduce((a, i) => a + i.pts, 0)), items };
+  }
+  const RULES = {
+    expo: [
+      ['AI表現の密度(25点)', '下の一覧の表現が本文1000字あたり何件あるか。0件で0点、35件以上で満点。'],
+      ['平均の文長(10点)', '30字以下で0点、60字以上で満点。'],
+      ['長い文の割合(10点)', '「長い文の目安」以上の文の割合。0%で0点、50%以上で満点。'],
+      ['「こと」の多さ(5点)', '「〜することが」のような「こと」が1文に何回出るか。0回で0点、0.5回以上で満点。'],
+      ['主語のぼやけた受け身(15点)', '「〜が推進されています」「〜が求められています」のように、「される・られる」で終わる文の割合。0%で0点、40%以上で満点。'],
+      ['括弧での補足(10点)', '「現象(Urban Heat Island Effect)」のような括弧での言い換えと、「気化熱」のようにかぎ括弧で囲んだ短い用語が1000字あたり何回あるか。0回で0点、10回以上で満点。'],
+      ['幅をもたせた数値(5点)', '「約10℃〜15℃」のような「約」や「〜」で幅をもたせた数値が1000字あたり何か所あるか。0か所で0点、4か所以上で満点。'],
+      ['型どおりの構成(20点)', '見出しの型(太字で始まる箇条書きの割合か、「■」「1.」「(1)」など記号・番号つきの見出しが3つ以上か、の高いほう。8点)、箇条書きが3項目以上(4点)、最後の見出しが「まとめ」「今後の展望」など(4点)、最後の段落が「以上のように」などで始まるか「今後」を含む(4点)。']
+    ],
+    novel: [
+      ['決まった修飾・比喩(35点)', '一覧のうち「気持ち」「記号」以外の分類の表現が1000字あたり何件あるか。0件で0点、15件以上で満点。'],
+      ['気持ちの説明しすぎ(25点)', '分類名に「気持ち」を含む表現(「驚いた」「不安になった」など)が1000字あたり何件あるか。0件で0点、6件以上で満点。'],
+      ['文末の単調さ(20点)', '地の文で、前の文と同じ文字で終わる文の割合。50%以下で0点、90%以上で満点。会話の行は数えません。'],
+      ['記号の多用(20点)', '分類名に「記号」を含む表現(「――」「……」)と、「境界線(ボーダー)」のような読み仮名の括弧が1000字あたり何回あるか。0回で0点、12回以上で満点。']
+    ]
+  };
+  function grade(s) { return s < 30 ? 'ほぼ自然' : s < 50 ? '少し癖がある' : s < 70 ? '癖が目立つ' : 'AIっぽい'; }
+  function renderScore(S) {
+    const sc = S.map((st, k) => state.genre === 'novel' ? aiScoreNovel(st, model.B[k]) : aiScore(st, model.B[k]));
+    document.getElementById('scoreRules').innerHTML = RULES[state.genre].map(([a, b]) => `<li><b>${a}</b>:${b}</li>`).join('');
+    document.getElementById('scoreCards').innerHTML = sc.map((s, k) => {
+      const d = s.total - sc[0].total;
+      return `<div class="scard"><span class="lbl"><span class="dot" style="background:${COLORS[k]}"></span>${esc(state.docs[k].label)}</span>
+        <div class="big"><b>${s.total}</b><small>/100</small><span class="grade${s.total >= 70 ? ' hi' : ''}">${grade(s.total)}</span></div>
+        <div class="meter"><i style="width:${s.total}%;background:${COLORS[k]}"></i></div>
+        <span class="delta">${k === 0 ? '比べる基準' : '原文より ' + (d === 0 ? '±0' : (d > 0 ? '+' : '−') + Math.abs(d)) + '点'}</span></div>`;
+    }).join('');
+    const head = '<thead><tr><th>内訳(配点)</th>' + state.docs.map((d, k) => `<th><span class="dot" style="background:${COLORS[k]}"></span>${esc(d.label)}</th>`).join('') + '</tr></thead>';
+    const body = sc[0].items.map((it, i) => `<tr><th scope="row">${it.name}(${it.w})</th>` + sc.map((s, k) => {
+      const x = s.items[i];
+      return `<td><div class="num">${x.pts.toFixed(1)}<small>点</small></div><div class="bar"><i style="width:${(x.r * 100).toFixed(1)}%;background:${COLORS[k]}"></i></div><small class="raw">${esc(x.raw)}</small></td>`;
+    }).join('') + '</tr>').join('');
+    document.getElementById('scoreTbl').innerHTML = head + '<tbody>' + body + '</tbody>';
+  }
+
+  /* ---- 全文 ---- */
+  let activeCol = 0;
+  function renderFull() {
+    const { B, rows } = model, grid = document.getElementById('fullGrid');
+    const prev = [...grid.querySelectorAll('.full-body')].map(b => b.scrollTop);
+    grid.innerHTML = [0, 1, 2].map(c => {
+      let html = '';
+      rows.forEach((r, ri) => {
+        const ob = r.o !== null ? B[0][r.o] : null;
+        const gap = b => b.gap ? ' gap' : '';
+        if (c === 0) { if (ob) html += `<div class="fb${gap(ob)}" data-row="${ri}">${wrapKind(ob, renderItems(soloItems(ob, 'eq')))}</div>`; return; }
+        const j = r.v[c - 1], vb = j !== null ? B[c][j] : null;
+        if (vb) {
+          const items = ob ? (state.opts.diff ? diffItems(ob, vb, r.diff[c - 1]) : soloItems(vb, 'eq')) : soloItems(vb, 'ins');
+          html += `<div class="fb${gap(vb)}" data-row="${ri}">${wrapKind(vb, renderItems(items))}</div>`;
+        } else if (ob && state.opts.diff && state.opts.del) {
+          html += `<div class="fb gone-block${gap(ob)}" data-row="${ri}">${wrapKind(ob, renderItems(soloItems(ob, 'del')))}</div>`;
+        }
+      });
+      return `<div class="full-col"><div class="full-label"><span class="dot" style="background:${COLORS[c]}"></span>${esc(state.docs[c].label)}</div>
+        <div class="full-body cell${state.genre === 'novel' ? ' novel' : ''}" tabindex="0" aria-label="${esc(state.docs[c].label)}の全文">${html || '<span class="na">—</span>'}</div></div>`;
+    }).join('');
+    const bodies = [...grid.querySelectorAll('.full-body')];
+    bodies.forEach((b, i) => {
+      if (prev[i]) b.scrollTop = prev[i];
+      const act = () => { activeCol = i; };
+      ['pointerenter', 'pointerdown', 'wheel', 'touchstart', 'focus', 'keydown'].forEach(ev => b.addEventListener(ev, act, { passive: true }));
+      b.addEventListener('scroll', () => { if (state.opts.sync && activeCol === i) syncFrom(b, bodies); }, { passive: true });
+    });
+    applyFocus(false);
+  }
+  // 一番上に見えている段落を基準に、ほかの列を同じ段落の位置まで動かす
+  function syncFrom(src, bodies) {
+    const els = [...src.querySelectorAll('.fb')]; if (!els.length) return;
+    const top = src.scrollTop;
+    const el = els.find(e => e.offsetTop + e.offsetHeight > top) || els[els.length - 1];
+    const delta = top - el.offsetTop, frac = clamp01(delta / Math.max(el.offsetHeight, 1)), row = +el.dataset.row;
+    bodies.forEach(b => {
+      if (b === src) return;
+      const list = [...b.querySelectorAll('.fb')];
+      let t = list.find(e => +e.dataset.row === row), exact = true;
+      if (!t) { t = list.find(e => +e.dataset.row > row); exact = false; }
+      if (!t) { b.scrollTop = b.scrollHeight; return; }
+      b.scrollTop = delta < 0 ? t.offsetTop + delta : t.offsetTop + (exact ? frac * t.offsetHeight : 0);
+    });
+  }
+  function renderView() { if (state.opts.view === 'full') renderFull(); else renderRows(); }
+  function updateViewUI() {
+    const full = state.opts.view === 'full';
+    const unit = state.genre === 'novel' ? '行' : '段落';
+    document.querySelectorAll('#viewSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === state.opts.view));
+    document.getElementById('viewRowsBtn').textContent = unit + 'ごと';
+    document.getElementById('optChangedLabel').textContent = `変更のある${unit}だけ`;
+    document.getElementById('cmp').hidden = full;
+    document.getElementById('full').hidden = !full;
+    document.getElementById('syncChip').hidden = !full;
+    document.getElementById('optChanged').disabled = full;
+    document.getElementById('viewNote').textContent = full
+      ? `どれかの列をスクロールすると、ほかの列も同じ${unit}まで動きます。`
+      : `原文の${unit}ごとに、A・Bの対応する${unit}を横に揃えています。`;
+  }
+  function updateGenreUI() {
+    const auto = state.genreChoice === 'auto', name = state.genre === 'novel' ? '小説' : '説明文';
+    document.querySelectorAll('#genreSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.genre === state.genreChoice));
+    document.querySelector('#genreSeg [data-genre="auto"]').textContent = auto ? `自動(${name})` : '自動';
+    document.getElementById('genreNote').textContent = state.genre === 'novel'
+      ? '1行ずつ揃えます。字下げも比べ、半角スペースは「␣」、全角スペースは「□」で示します。'
+      : '空行で区切った段落ごとに揃えます。見出し・箇条書き・太字などの書式も読み取ります。';
+    document.getElementById('patText').value = curPatterns();
+  }
+
+  function applyFocus(scroll) {
+    const f = state.focus;
+    const box = document.getElementById(state.opts.view === 'full' ? 'full' : 'rows');
+    ['rows', 'full'].forEach(id => document.getElementById(id).classList.remove('focusing'));
+    box.classList.toggle('focusing', f >= 0 && state.opts.ai);
+    let first = null;
+    box.querySelectorAll('mark.ai').forEach(el => {
+      const on = +el.dataset.p === f; el.classList.toggle('on', on);
+      if (on && !first) first = el;
+    });
+    document.querySelectorAll('#phr tr.p').forEach(tr => {
+      const on = +tr.dataset.p === f; tr.classList.toggle('on', on); tr.setAttribute('aria-pressed', on);
+    });
+    if (scroll && first) first.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  function renderAll() { build(); updateGenreUI(); updateViewUI(); renderSummary(); renderView(); }
+
+  /* ---- 操作 ---- */
+  const optMap = { optDiff: 'diff', optDel: 'del', optFmt: 'fmt', optAi: 'ai', optChanged: 'changed', optSync: 'sync' };
+  Object.entries(optMap).forEach(([id, key]) => {
+    const el = document.getElementById(id); el.checked = !!state.opts[key];
+    el.addEventListener('change', () => {
+      state.opts[key] = el.checked; save();
+      document.getElementById('optDel').disabled = !state.opts.diff;
+      if (key !== 'sync') renderView();
+    });
+  });
+  document.getElementById('optDel').disabled = !state.opts.diff;
+  const th = document.getElementById('optTh'); th.value = state.threshold;
+  th.addEventListener('change', () => {
+    const v = Math.round(+th.value);
+    if (v >= 10 && v <= 300) { state.threshold = v; save(); renderSummary(); } else th.value = state.threshold;
+  });
+
+  function togglePhrase(k) {
+    state.focus = state.focus === k ? -1 : k;
+    if (state.focus >= 0 && !state.opts.ai) { state.opts.ai = true; document.getElementById('optAi').checked = true; save(); renderView(); }
+    applyFocus(state.focus >= 0);
+  }
+  const phr = document.getElementById('phr');
+  phr.addEventListener('click', e => { const tr = e.target.closest('tr.p'); if (tr) togglePhrase(+tr.dataset.p); });
+  phr.addEventListener('keydown', e => {
+    const tr = e.target.closest('tr.p');
+    if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); togglePhrase(+tr.dataset.p); }
+  });
+
+  const patText = document.getElementById('patText');
+  const setCurPatterns = v => { if (state.genre === 'novel') state.patternsNovel = v; else state.patternsText = v; };
+  document.getElementById('patApply').addEventListener('click', () => { setCurPatterns(patText.value); state.focus = -1; save(); renderAll(); });
+  document.getElementById('patReset').addEventListener('click', () => { setCurPatterns(defPatterns()); state.focus = -1; save(); renderAll(); });
+  document.querySelectorAll('#genreSeg button').forEach(btn => btn.addEventListener('click', () => {
+    if (state.genreChoice === btn.dataset.genre) return;
+    state.genreChoice = btn.dataset.genre; state.focus = -1; save(); renderAll();
+  }));
+
+  /* 差し替え */
+  const swap = document.getElementById('swap'), swapToggle = document.getElementById('swapToggle'), grid = document.getElementById('swapGrid');
+  function fillSwap(docs) {
+    grid.innerHTML = docs.map((d, k) => `
+      <div class="swap-card">
+        <div class="row1"><span class="dot" style="background:${COLORS[k]}"></span>
+          <input type="text" id="lbl${k}" value="${esc(d.label)}" aria-label="${k + 1}つ目の名前"></div>
+        <textarea id="txt${k}" spellcheck="false" aria-label="${esc(d.label)}の本文">${esc(d.text)}</textarea>
+        <div class="file"><label class="btn" for="file${k}">ファイルを選ぶ</label><input type="file" id="file${k}" accept=".md,.txt,.markdown,text/plain,text/markdown" hidden><span id="fname${k}"></span></div>
+      </div>`).join('');
+    docs.forEach((_, k) => {
+      const ta = document.getElementById('txt' + k);
+      const read = file => {
+        const fr = new FileReader();
+        fr.onload = () => { ta.value = String(fr.result); document.getElementById('fname' + k).textContent = file.name + ' を読み込みました'; };
+        fr.onerror = () => { document.getElementById('fname' + k).textContent = '読み込めませんでした。UTF-8 のテキストか確かめてください'; };
+        fr.readAsText(file, 'utf-8');
+      };
+      document.getElementById('file' + k).addEventListener('change', e => { const f = e.target.files[0]; if (f) read(f); });
+      ta.addEventListener('dragover', e => { e.preventDefault(); ta.classList.add('drag'); });
+      ta.addEventListener('dragleave', () => ta.classList.remove('drag'));
+      ta.addEventListener('drop', e => { ta.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); read(f); } });
+    });
+  }
+  function openSwap(open) { swap.hidden = !open; swapToggle.setAttribute('aria-expanded', open); if (open) fillSwap(state.docs); }
+  swapToggle.addEventListener('click', () => openSwap(swap.hidden));
+  document.getElementById('swapClose').addEventListener('click', () => openSwap(false));
+  document.getElementById('swapSample').addEventListener('click', () => fillSwap(SAMPLE));
+  document.getElementById('swapApply').addEventListener('click', () => {
+    state.docs = [0, 1, 2].map(k => ({
+      label: document.getElementById('lbl' + k).value.trim() || SAMPLE[k].label,
+      text: document.getElementById('txt' + k).value
+    }));
+    state.focus = -1; save(); openSwap(false); renderAll();
+  });
+
+  document.querySelectorAll('#viewSeg button').forEach(btn => btn.addEventListener('click', () => {
+    if (state.opts.view === btn.dataset.view) return;
+    state.opts.view = btn.dataset.view; save(); updateViewUI(); renderView();
+  }));
+  if (state.opts.view !== 'full') state.opts.view = 'rows';
+  renderAll();
+})();
+</script>
