@@ -182,9 +182,22 @@ mark.ai.on { background: var(--hl-strong); border-radius: 2px; box-shadow: 0 0 0
 .full-label { padding: 10px 18px; font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
 .full-label .dot { width: 9px; height: 9px; border-radius: 50%; }
 .full-body.cell { position: relative; height: min(72vh, 900px); overflow-y: auto; padding: 16px 20px 40vh; border-left: 0; }
-.full-body .fb + .fb { margin-top: .9em; }
-.full-body.novel .fb + .fb { margin-top: 0; }
-.full-body.novel .fb + .fb.gap { margin-top: 1.2em; }
+.full-body .fb + .fb { margin-block-start: .9em; }
+.full-body.novel .fb + .fb { margin-block-start: 0; }
+.full-body.novel .fb + .fb.gap { margin-block-start: 1.2em; }
+/* 縦書き: 右から左へ進み、横にスクロールする */
+.full-body.vertical.cell {
+  writing-mode: vertical-rl; text-orientation: mixed;
+  height: min(64vh, 640px); overflow-x: auto; overflow-y: hidden;
+  padding: 20px 20px; padding-block-end: 50%; line-height: 1.9; letter-spacing: .04em;
+}
+.full-body.vertical .li { padding-left: 0; padding-block-start: 0; padding-inline-start: 1.1em; }
+.full-body.vertical .li::before { left: auto; inset-inline-start: -.2em; }
+.full-body.vertical .fb .h2, .full-body.vertical .fb .h3 { margin: 0; }
+.full-body.vertical .lnk { text-underline-offset: 3px; }
+.tcy { text-combine-upright: all; -webkit-text-combine: horizontal; }
+.full-body.vertical mark.ai { background: linear-gradient(to left, transparent 58%, var(--hl) 58%); }
+.full-body.vertical ins mark.ai { background: linear-gradient(to left, var(--ins-bg) 58%, var(--hl) 58%); }
 .ws { color: var(--muted); opacity: .55; font-family: var(--font-num); font-size: .8em; }
 ins .ws, del .ws { opacity: 1; color: inherit; }
 .full-body .fb .h2 { margin-bottom: .2em; }
@@ -211,7 +224,10 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
 .scard .meter { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .scard .meter i { display: block; height: 100%; border-radius: 3px; }
 .scard .delta { font-size: 12px; color: var(--muted); }
-.score-tbl td small.raw { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; font-family: var(--font-ui); }
+.score-tbl tr.off td { opacity: .4; }
+.score-tbl th .badge { margin-left: 6px; }
+.score-tbl th small.raw { font-weight: 400; }
+.score-tbl td small.raw, .score-tbl th small.raw { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; font-family: var(--font-ui); }
 .rules { margin: 8px 0 0; padding-left: 1.2em; font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
 .rules b { color: var(--ink); font-weight: 500; }
 
@@ -339,6 +355,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     <div class="score-head">
       <h2>AIっぽさ</h2>
       <p class="note">0〜100点。高いほどAIっぽい書き方です。一覧の表現と文の形から機械的に数えた目安で、内容のよしあしは見ていません。</p>
+      <label class="chip"><input type="checkbox" id="optNotation"> 表記の要素も点数に含める</label>
     </div>
     <div class="score-cards" id="scoreCards"></div>
     <div class="scroll-x"><table class="stats score-tbl" id="scoreTbl"></table></div>
@@ -385,6 +402,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       <button type="button" data-view="full">全文</button>
     </div>
     <label class="chip" id="syncChip"><input type="checkbox" id="optSync"> スクロールを連動</label>
+    <label class="chip" id="vertChip"><input type="checkbox" id="optVertical"> 縦書き</label>
     <span class="note" id="viewNote"></span>
   </div>
 
@@ -449,7 +467,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     genreChoice: (saved && ['auto', 'expo', 'novel'].includes(saved.genreChoice)) ? saved.genreChoice : 'auto',
     genre: 'expo',
     threshold: (saved && saved.threshold) || 50,
-    opts: Object.assign({ diff: true, del: true, fmt: true, ai: true, changed: false, view: 'rows', sync: true }, (saved && saved.opts) || {}),
+    opts: Object.assign({ diff: true, del: true, fmt: true, ai: true, changed: false, view: 'rows', sync: true, notation: true, vertical: false }, (saved && saved.opts) || {}),
     focus: -1
   };
 
@@ -729,6 +747,22 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     }
     return items;
   }
+  // 縦書きの全文を描くあいだだけ true。2桁までの半角数字を縦中横にする
+  let VERT = false;
+  function escPlain(s) {
+    let h = esc(s);
+    if (state.genre === 'novel') h = h.replace(/ /g, '<span class="ws">␣</span>').replace(/　/g, '<span class="ws">□</span>');
+    return h;
+  }
+  function escText(s) {
+    if (!VERT) return escPlain(s);
+    return s.split(/([0-9]+)/).map((p, i, arr) => {
+      if (i % 2 === 0) return escPlain(p);
+      const before = arr[i - 1] || '', after = arr[i + 1] || '';
+      const isDecimal = /[.．]$/.test(before) || /^[.．]/.test(after);
+      return (p.length <= 2 && !isDecimal) ? `<span class="tcy">${p}</span>` : esc(p);
+    }).join('');
+  }
   function renderItems(items) {
     const o = state.opts, runs = [];
     for (const it of items) {
@@ -743,8 +777,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       else runs.push({ k, f, fc, m, s: it.ch });
     }
     return runs.map(r => {
-      let h = esc(r.s);
-      if (state.genre === 'novel') h = h.replace(/ /g, '<span class="ws">␣</span>').replace(/　/g, '<span class="ws">□</span>');
+      let h = escText(r.s);
       if (r.f & 4) h = `<code>${h}</code>`;
       if (r.f & 16) h = `<s>${h}</s>`;
       if (r.f & 2) h = `<em>${h}</em>`;
@@ -877,12 +910,19 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       { name: '長い文の割合', w: 10, r: clamp01(longRatio / 0.5), raw: `${Math.round(longRatio * 100)}%(${state.threshold}字以上)` },
       { name: '「こと」の多さ', w: 5, r: clamp01(koto / 0.5), raw: `1文あたり${koto.toFixed(2)}回` },
       { name: '主語のぼやけた受け身', w: 15, r: clamp01(passiveRatio / 0.4), raw: `${passive}/${st.n}文(${Math.round(passiveRatio * 100)}%)` },
-      { name: '括弧での補足', w: 10, r: clamp01(per1k(paren) / 10), raw: `${per1k(paren).toFixed(1)}回/1000字` },
-      { name: '幅をもたせた数値', w: 5, r: clamp01(per1k(ranges) / 4), raw: `${ranges}か所` },
-      { name: '型どおりの構成', w: 20, r: headR * 0.4 + Math.min(lis.length / 3, 1) * 0.2 + (closingHead ? 0.2 : 0) + (closingPhrase ? 0.2 : 0), raw: shape.join('、') || '該当なし' }
+      { name: '括弧での補足', w: 10, r: clamp01(per1k(paren) / 10), raw: `${per1k(paren).toFixed(1)}回/1000字`, notation: true },
+      { name: '幅をもたせた数値', w: 5, r: clamp01(per1k(ranges) / 4), raw: `${ranges}か所`, notation: true },
+      { name: '見出し・箇条書きの型', w: 12, r: headR * (2 / 3) + Math.min(lis.length / 3, 1) / 3, raw: shape.filter(s => /見出し |箇条書き/.test(s)).join('、') || '該当なし', notation: true },
+      { name: '締めくくりの型', w: 8, r: (closingHead ? 0.5 : 0) + (closingPhrase ? 0.5 : 0), raw: shape.filter(s => /最後の|締める/.test(s)).join('、') || '該当なし' }
     ];
-    items.forEach(i => { i.pts = i.w * i.r; });
-    return { total: Math.round(items.reduce((a, i) => a + i.pts, 0)), items };
+    return finishScore(items);
+  }
+  // 表記の要素を点数に含めないときは、残りの指標の合計を100点満点に換算する
+  function finishScore(items) {
+    const use = state.opts.notation ? items : items.filter(i => !i.notation);
+    items.forEach(i => { i.pts = i.w * i.r; i.off = !use.includes(i); });
+    const wsum = use.reduce((a, i) => a + i.w, 0) || 1;
+    return { total: Math.round(use.reduce((a, i) => a + i.pts, 0) / wsum * 100), items, wsum };
   }
   function aiScoreNovel(st, blocks) {
     const per1k = n => st.total ? n / st.total * 1000 : 0;
@@ -908,10 +948,9 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       { name: '決まった修飾・比喩', w: 35, r: clamp01(per1k(deco) / 15), raw: `${per1k(deco).toFixed(1)}件/1000字` },
       { name: '気持ちの説明しすぎ', w: 25, r: clamp01(per1k(feel) / 6), raw: `${per1k(feel).toFixed(1)}件/1000字` },
       { name: '文末の単調さ', w: 20, r: clamp01((ratio - 0.5) / 0.4), raw: ends.length ? `同じ文末が続く割合 ${Math.round(ratio * 100)}%、最長${maxRun}文連続、「${top[0]}」で終わる文が${Math.round(top[1] / ends.length * 100)}%` : '地の文なし' },
-      { name: '記号の多用', w: 20, r: clamp01(per1k(sym) / 12), raw: `${per1k(sym).toFixed(1)}回/1000字(読み仮名の括弧 ${ruby}回を含む)` }
+      { name: '記号の多用', w: 20, r: clamp01(per1k(sym) / 12), raw: `${per1k(sym).toFixed(1)}回/1000字(読み仮名の括弧 ${ruby}回を含む)`, notation: true }
     ];
-    items.forEach(i => { i.pts = i.w * i.r; });
-    return { total: Math.round(items.reduce((a, i) => a + i.pts, 0)), items };
+    return finishScore(items);
   }
   const RULES = {
     expo: [
@@ -922,7 +961,8 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       ['主語のぼやけた受け身(15点)', '「〜が推進されています」「〜が求められています」のように、「される・られる」で終わる文の割合。0%で0点、40%以上で満点。'],
       ['括弧での補足(10点)', '「現象(Urban Heat Island Effect)」のような括弧での言い換えと、「気化熱」のようにかぎ括弧で囲んだ短い用語が1000字あたり何回あるか。0回で0点、10回以上で満点。'],
       ['幅をもたせた数値(5点)', '「約10℃〜15℃」のような「約」や「〜」で幅をもたせた数値が1000字あたり何か所あるか。0か所で0点、4か所以上で満点。'],
-      ['型どおりの構成(20点)', '見出しの型(太字で始まる箇条書きの割合か、「■」「1.」「(1)」など記号・番号つきの見出しが3つ以上か、の高いほう。8点)、箇条書きが3項目以上(4点)、最後の見出しが「まとめ」「今後の展望」など(4点)、最後の段落が「以上のように」などで始まるか「今後」を含む(4点)。']
+      ['見出し・箇条書きの型(12点)', '見出しの型(太字で始まる箇条書きの割合か、「■」「1.」「(1)」など記号・番号つきの見出しが3つ以上か、の高いほう。8点)と、箇条書きが3項目以上(4点)。'],
+      ['締めくくりの型(8点)', '最後の見出しが「まとめ」「今後の展望」など(4点)、最後の段落が「以上のように」などで始まるか「今後」を含む(4点)。']
     ],
     novel: [
       ['決まった修飾・比喩(35点)', '一覧のうち「気持ち」「記号」以外の分類の表現が1000字あたり何件あるか。0件で0点、15件以上で満点。'],
@@ -934,7 +974,9 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
   function grade(s) { return s < 30 ? 'ほぼ自然' : s < 50 ? '少し癖がある' : s < 70 ? '癖が目立つ' : 'AIっぽい'; }
   function renderScore(S) {
     const sc = S.map((st, k) => state.genre === 'novel' ? aiScoreNovel(st, model.B[k]) : aiScore(st, model.B[k]));
-    document.getElementById('scoreRules').innerHTML = RULES[state.genre].map(([a, b]) => `<li><b>${a}</b>:${b}</li>`).join('');
+    const NOTATION = { expo: '括弧での補足・幅をもたせた数値・見出し・箇条書きの型', novel: '記号の多用' }[state.genre];
+    document.getElementById('scoreRules').innerHTML = RULES[state.genre].map(([a, b]) => `<li><b>${a}</b>:${b}</li>`).join('') +
+      `<li><b>表記の要素</b>:「${NOTATION}」は、組版の確認用に意図して入れることもある表記の要素です。「表記の要素も点数に含める」をオフにすると、これらを除いた残りの指標の合計を100点満点に換算します。</li>`;
     document.getElementById('scoreCards').innerHTML = sc.map((s, k) => {
       const d = s.total - sc[0].total;
       return `<div class="scard"><span class="lbl"><span class="dot" style="background:${COLORS[k]}"></span>${esc(state.docs[k].label)}</span>
@@ -943,10 +985,11 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
         <span class="delta">${k === 0 ? '比べる基準' : '原文より ' + (d === 0 ? '±0' : (d > 0 ? '+' : '−') + Math.abs(d)) + '点'}</span></div>`;
     }).join('');
     const head = '<thead><tr><th>内訳(配点)</th>' + state.docs.map((d, k) => `<th><span class="dot" style="background:${COLORS[k]}"></span>${esc(d.label)}</th>`).join('') + '</tr></thead>';
-    const body = sc[0].items.map((it, i) => `<tr><th scope="row">${it.name}(${it.w})</th>` + sc.map((s, k) => {
+    const body = sc[0].items.map((it, i) => `<tr class="${it.off ? 'off' : ''}"><th scope="row">${it.name}(${it.w})${it.notation ? '<span class="badge">表記</span>' : ''}${it.off ? '<small class="raw">点数に含めない</small>' : ''}</th>` + sc.map((s, k) => {
       const x = s.items[i];
       return `<td><div class="num">${x.pts.toFixed(1)}<small>点</small></div><div class="bar"><i style="width:${(x.r * 100).toFixed(1)}%;background:${COLORS[k]}"></i></div><small class="raw">${esc(x.raw)}</small></td>`;
-    }).join('') + '</tr>').join('');
+    }).join('') + '</tr>').join('') +
+      (state.opts.notation ? '' : `<tr><th scope="row" colspan="${sc.length + 1}"><small class="raw">表記の要素を除いた ${sc[0].wsum}点分を、100点満点に換算しています。</small></th></tr>`);
     document.getElementById('scoreTbl').innerHTML = head + '<tbody>' + body + '</tbody>';
   }
 
@@ -954,7 +997,9 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
   let activeCol = 0;
   function renderFull() {
     const { B, rows } = model, grid = document.getElementById('fullGrid');
-    const prev = [...grid.querySelectorAll('.full-body')].map(b => b.scrollTop);
+    const vert = state.opts.vertical;
+    const prev = [...grid.querySelectorAll('.full-body')].map(b => ({ v: b.classList.contains('vertical'), p: scrollPos(b) }));
+    VERT = vert;
     grid.innerHTML = [0, 1, 2].map(c => {
       let html = '';
       rows.forEach((r, ri) => {
@@ -970,30 +1015,46 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
         }
       });
       return `<div class="full-col"><div class="full-label"><span class="dot" style="background:${COLORS[c]}"></span>${esc(state.docs[c].label)}</div>
-        <div class="full-body cell${state.genre === 'novel' ? ' novel' : ''}" tabindex="0" aria-label="${esc(state.docs[c].label)}の全文">${html || '<span class="na">—</span>'}</div></div>`;
+        <div class="full-body cell${state.genre === 'novel' ? ' novel' : ''}${vert ? ' vertical' : ''}" tabindex="0" aria-label="${esc(state.docs[c].label)}の全文">${html || '<span class="na">—</span>'}</div></div>`;
     }).join('');
+    VERT = false;
     const bodies = [...grid.querySelectorAll('.full-body')];
     bodies.forEach((b, i) => {
-      if (prev[i]) b.scrollTop = prev[i];
+      if (prev[i] && prev[i].v === vert && prev[i].p) setScroll(b, prev[i].p);
       const act = () => { activeCol = i; };
       ['pointerenter', 'pointerdown', 'wheel', 'touchstart', 'focus', 'keydown'].forEach(ev => b.addEventListener(ev, act, { passive: true }));
       b.addEventListener('scroll', () => { if (state.opts.sync && activeCol === i) syncFrom(b, bodies); }, { passive: true });
+      // 縦書きでは、マウスホイールの縦の動きを横のスクロールに変える(下に回すと先へ進む)
+      if (vert) b.addEventListener('wheel', e => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { b.scrollLeft -= e.deltaY; e.preventDefault(); }
+      }, { passive: false });
     });
     applyFocus(false);
   }
-  // 一番上に見えている段落を基準に、ほかの列を同じ段落の位置まで動かす
+  // スクロール位置を「文章の先頭からどれだけ進んだか」で扱う。縦書き(右から左)では scrollLeft が負になる
+  const isVert = b => b.classList.contains('vertical');
+  const scrollPos = b => isVert(b) ? -b.scrollLeft : b.scrollTop;
+  const setScroll = (b, v) => { if (isVert(b)) b.scrollLeft = -v; else b.scrollTop = v; };
+  const maxScroll = b => isVert(b) ? b.scrollWidth - b.clientWidth : b.scrollHeight - b.clientHeight;
+  function blockPos(el, b) {
+    const er = el.getBoundingClientRect(), br = b.getBoundingClientRect();
+    return isVert(b) ? { start: br.right - er.right + scrollPos(b), size: er.width } : { start: er.top - br.top + scrollPos(b), size: er.height };
+  }
+  // 先頭側に見えている段落を基準に、ほかの列を同じ段落の位置まで動かす
   function syncFrom(src, bodies) {
     const els = [...src.querySelectorAll('.fb')]; if (!els.length) return;
-    const top = src.scrollTop;
-    const el = els.find(e => e.offsetTop + e.offsetHeight > top) || els[els.length - 1];
-    const delta = top - el.offsetTop, frac = clamp01(delta / Math.max(el.offsetHeight, 1)), row = +el.dataset.row;
+    const cur = scrollPos(src);
+    let el = els[els.length - 1], ep = blockPos(el, src);
+    for (const e of els) { const p = blockPos(e, src); if (p.start + p.size > cur) { el = e; ep = p; break; } }
+    const delta = cur - ep.start, frac = clamp01(delta / Math.max(ep.size, 1)), row = +el.dataset.row;
     bodies.forEach(b => {
       if (b === src) return;
       const list = [...b.querySelectorAll('.fb')];
       let t = list.find(e => +e.dataset.row === row), exact = true;
       if (!t) { t = list.find(e => +e.dataset.row > row); exact = false; }
-      if (!t) { b.scrollTop = b.scrollHeight; return; }
-      b.scrollTop = delta < 0 ? t.offsetTop + delta : t.offsetTop + (exact ? frac * t.offsetHeight : 0);
+      if (!t) { setScroll(b, maxScroll(b)); return; }
+      const tp = blockPos(t, b);
+      setScroll(b, delta < 0 ? tp.start + delta : tp.start + (exact ? frac * tp.size : 0));
     });
   }
   function renderView() { if (state.opts.view === 'full') renderFull(); else renderRows(); }
@@ -1006,6 +1067,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     document.getElementById('cmp').hidden = full;
     document.getElementById('full').hidden = !full;
     document.getElementById('syncChip').hidden = !full;
+    document.getElementById('vertChip').hidden = !full;
     document.getElementById('optChanged').disabled = full;
     document.getElementById('viewNote').textContent = full
       ? `どれかの列をスクロールすると、ほかの列も同じ${unit}まで動きます。`
@@ -1040,13 +1102,14 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
   function renderAll() { build(); updateGenreUI(); updateViewUI(); renderSummary(); renderView(); }
 
   /* ---- 操作 ---- */
-  const optMap = { optDiff: 'diff', optDel: 'del', optFmt: 'fmt', optAi: 'ai', optChanged: 'changed', optSync: 'sync' };
+  const optMap = { optDiff: 'diff', optDel: 'del', optFmt: 'fmt', optAi: 'ai', optChanged: 'changed', optSync: 'sync', optNotation: 'notation', optVertical: 'vertical' };
   Object.entries(optMap).forEach(([id, key]) => {
     const el = document.getElementById(id); el.checked = !!state.opts[key];
     el.addEventListener('change', () => {
       state.opts[key] = el.checked; save();
       document.getElementById('optDel').disabled = !state.opts.diff;
-      if (key !== 'sync') renderView();
+      if (key === 'notation') renderSummary();
+      else if (key !== 'sync') renderView();
     });
   });
   document.getElementById('optDel').disabled = !state.opts.diff;
