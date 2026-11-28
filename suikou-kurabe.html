@@ -1039,7 +1039,11 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       if (x.per !== undefined) x.goal = '0か所';
     });
     if (novel) rows.push({ name: '会話の行の割合', v: body.length ? dlg / body.length * 100 : 0, unit: '%', dec: 0, goal: '(点数に含めない)' });
-    return { rows, total: Math.round(rows.reduce((a, x) => a + (x.pts || 0), 0)) };
+    // 極端に長い文の減点: 平均の文長が0点の基準を超えたら合計に係数を掛ける。基準の2倍で0.5、それより下げない
+    const bad = rows[0].badHi;
+    const factor = st.avg > bad ? Math.max(0.5, 1 - 0.5 * (st.avg - bad) / bad) : 1;
+    const sum = rows.reduce((a, x) => a + (x.pts || 0), 0);
+    return { rows, sum, factor, bad, total: Math.round(sum * factor) };
   }
   const RULES_READ = {
     expo: [
@@ -1073,7 +1077,9 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
         <div class="meter"><i style="width:${s.total}%;background:${COLORS[k]}"></i></div>
         <span class="delta">${k === 0 ? '比べる基準' : '原文より ' + (d === 0 ? '±0' : (d > 0 ? '+' : '−') + Math.abs(d)) + '点'}</span></div>`;
     }).join('');
+    const bad = RR[0].bad;
     document.getElementById('readRules').innerHTML = RULES_READ[state.genre].map(([a, b]) => `<li><b>${a}</b>:${b}</li>`).join('') +
+      `<li><b>極端に長い文の減点</b>:平均の文長が${bad}字(0点の基準)を超えたら、上の合計に係数を掛けます。${bad * 2}字で0.5になり、それより下がりません。長い文という最大の問題が、ほかの指標の点で埋め合わされないようにするためです。</li>` +
       '<li><b>扱わないもの</b>:語の難しさ(「押下」と「押す」の違いなど)は漢字の割合を通して間接的に見るだけです。見出しや段落の分け方などの構成も点数に入りません。</li>';
     const R = RR.map(s => s.rows);
     const head = '<thead><tr><th>指標(配点)</th><th>目安</th>' + state.docs.map((d, k) => `<th><span class="dot" style="background:${COLORS[k]}"></span>${esc(d.label)}</th>`).join('') + '</tr></thead>';
@@ -1085,7 +1091,9 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       if (k > 0) { const d = v - +R[0][i].v.toFixed(x.dec); delta = `<span class="delta">${d === 0 ? '±0' : (d > 0 ? '+' : '−') + Math.abs(d).toFixed(x.dec)}</span>`; }
       return `<td><div class="num">${v.toFixed(x.dec)}<small>${x.unit}</small>${delta}</div>${st ? `<span class="chip-s${st === '目安内' ? '' : ' warn'}">${st}</span>` : ''}` +
         (x.w !== undefined ? `<div class="bar"><i style="width:${(x.r * 100).toFixed(1)}%;background:${COLORS[k]}"></i></div><small class="raw">${x.pts.toFixed(1)} / ${x.w}点</small>` : '') + '</td>';
-    }).join('') + '</tr>').join('');
+    }).join('') + '</tr>').join('') +
+      `<tr><th scope="row">極端に長い文の減点</th><td class="goal">平均${bad}字まで ×1</td>` + RR.map(s =>
+        `<td><div class="num">×${s.factor.toFixed(2)}</div>${s.factor < 1 ? '<span class="chip-s warn">減点</span>' : ''}<small class="raw">${s.sum.toFixed(1)}点 → ${s.total}点</small></td>`).join('') + '</tr>';
     document.getElementById('readTbl').innerHTML = head + '<tbody>' + body + '</tbody>';
   }
   function grade(s) { return s < 30 ? 'ほぼ自然' : s < 50 ? '少し癖がある' : s < 70 ? '癖が目立つ' : 'AIっぽい'; }
