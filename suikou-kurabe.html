@@ -381,12 +381,24 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     </details>
   </section>
 
-  <section class="panel score" aria-label="原文からの変更">
+  <section class="panel score" aria-label="保持の点数と原文からの変更">
     <div class="score-head">
-      <h2>原文からの変更</h2>
-      <p class="note">どれだけ書き換えたか、原文の表記や用語がどれだけ残っているかを示します。点数ではなく、直し方の違いを見るための数値です。変更が多いこと自体は、よいことでも悪いことでもありません。意味や表記を保つべき文章(試験用の文章など)では、残った割合が手がかりになります。</p>
+      <h2>保持(原文からの変更)</h2>
+      <p class="note">0〜100点。高いほど、原文の「変えてはいけないもの」(英数字の表記、用語、文体、記号)を保っています。読みやすさと組にして見ます。読みやすさだけならたくさん直すほど上がり、保持だけなら何も直さないほど上がるためです。下の「残った文字」「書き足した文字」などは点数に入れず、直した量を見るための数値です。</p>
     </div>
+    <div class="score-cards" id="retCards"></div>
     <div class="scroll-x"><table class="stats score-tbl read-tbl" id="chgTbl"></table></div>
+    <details class="pat">
+      <summary>点数の出し方</summary>
+      <ul class="rules">
+        <li><b>英数字の表記(35点)</b>:原文の英数字の語(「15」「Ｐ２Ｐ」「PoW」など)のうち、全角・半角まで同じ形で残った割合。100%で満点、50%以下で0点。</li>
+        <li><b>用語(25点)</b>:原文の3文字以上のカタカナ語と、括弧の中の語(「(合意形成アルゴリズム)」など)のうち、残った割合。括弧の中の語は、括弧を外して本文に入れても残ったとみなす。100%で満点、50%以下で0点。</li>
+        <li><b>文体(25点)</b>:見出しと会話を除いた文のうち「です・ます」で終わる文の割合が、原文とどれだけ違うか。同じなら満点、「だ・である」と「です・ます」が入れ替わると0点。</li>
+        <li><b>記号(15点)</b>:「――」「……」「「」」「『』」「()」の数が原文と同じなら満点。半分以下、または2倍以上で0点。原文にある記号ごとに採点して平均する。</li>
+        <li><b>原文にないもの</b>:原文に英数字や記号がないなど、採点できない指標は除き、残りの指標の合計を100点満点に換算する。</li>
+        <li><b>扱わないもの</b>:言い回しの意味の変化(「本気になっていた」→「本降りになっていた」など)や、事実の欠落は数えません。</li>
+      </ul>
+    </details>
   </section>
 
   <section class="summary">
@@ -1029,8 +1041,8 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     // 各行: 目安(lo〜hi)の内側なら満点、badLo / badHi に向かって直線的に減り、そこで0点
     const rows = [
       { name: '平均の文長', v: st.avg, unit: '字', dec: 1, hi: novel ? 35 : 40, badHi: novel ? 70 : 80, w: novel ? 35 : 25 },
-      { name: '長い文の割合', v: st.n ? st.over / st.n * 100 : 0, unit: '%', dec: 0, hi: 20, badHi: 60, w: 15, note: `${state.threshold}字以上` },
-      { name: '漢字の割合', v: kanji / L * 100, unit: '%', dec: 1, lo: 20, hi: 35, badLo: 10, badHi: 50, w: 20 },
+      { name: '長い文の割合', v: st.n ? st.over / st.n * 100 : 0, unit: '%', dec: 0, hi: 20, badHi: 60, w: 25, note: `${state.threshold}字以上` },
+      { name: '漢字の割合', v: kanji / L * 100, unit: '%', dec: 1, lo: 20, hi: 35, badLo: 10, badHi: 50, w: 10 },
       { name: '1文あたりの読点', v: commas / n, unit: '個', dec: 2, lo: novel ? 0.5 : 1, hi: 3, badLo: 0, badHi: 6, w: 10 },
       { name: '受け身で終わる文', v: passive / n * 100, unit: '%', dec: 0, hi: 20, badHi: 60, w: novel ? 5 : 10 },
       { name: '括弧書き', v: per1k(paren), unit: '回/1000字', dec: 1, hi: 5, badHi: 25, w: novel ? 5 : 10 },
@@ -1057,8 +1069,8 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
   const RULES_READ = {
     expo: [
       ['平均の文長(25点)', '40字以下で満点、80字以上で0点。'],
-      ['長い文の割合(15点)', '「長い文の目安」以上の文が20%以下で満点、60%以上で0点。'],
-      ['漢字の割合(20点)', '20〜35%で満点。10%以下、または50%以上で0点。'],
+      ['長い文の割合(25点)', '「長い文の目安」以上の文が20%以下で満点、60%以上で0点。'],
+      ['漢字の割合(10点)', '20〜35%で満点。10%以下、または50%以上で0点。'],
       ['1文あたりの読点(10点)', '1〜3個で満点。0個、または6個以上で0点。'],
       ['受け身で終わる文(10点)', '20%以下で満点、60%以上で0点。'],
       ['括弧書き(10点)', '1000字あたり5回以下で満点、25回以上で0点。'],
@@ -1067,8 +1079,8 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     ],
     novel: [
       ['平均の文長(35点)', '35字以下で満点、70字以上で0点。'],
-      ['長い文の割合(15点)', '「長い文の目安」以上の文が20%以下で満点、60%以上で0点。'],
-      ['漢字の割合(20点)', '20〜35%で満点。10%以下、または50%以上で0点。'],
+      ['長い文の割合(25点)', '「長い文の目安」以上の文が20%以下で満点、60%以上で0点。'],
+      ['漢字の割合(10点)', '20〜35%で満点。10%以下、または50%以上で0点。'],
       ['1文あたりの読点(10点)', '0.5〜3個で満点。0個、または6個以上で0点(短い会話の行が多いため、下限を説明文より下げている)。'],
       ['受け身で終わる文(5点)', '20%以下で満点、60%以上で0点。'],
       ['括弧書き(5点)', '1000字あたり5回以下で満点、25回以上で0点。'],
@@ -1110,14 +1122,64 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     const lost = o.filter(t => !v.has(t));
     return { total: o.length, kept: o.length - lost.length, lost };
   }
+  /* 保持の点数 */
+  const PAREN_RE = /[（(]([^）)\n]{1,20})[）)]/g;
+  function keptTerms(oText, vText) {
+    const kata = [...tokenSet(oText, KATA_RE)], vk = tokenSet(vText, KATA_RE);
+    const paren = [...new Set([...oText.matchAll(PAREN_RE)].map(m => m[1].trim()).filter(Boolean))];
+    const lost = [...kata.filter(t => !vk.has(t)), ...paren.filter(t => !vText.includes(t)).map(t => `(${t})`)];
+    const total = kata.length + paren.length;
+    return { total, kept: total - lost.length, lost };
+  }
+  // 見出しと会話を除いた文のうち、「です・ます」で終わる文の割合
+  function politeRatio(text) {
+    let pol = 0, n = 0;
+    text.replace(/「[^」]*」|『[^』]*』/g, '').split(/(?<=[。！？!?])/).forEach(s => {
+      const m = s.replace(/\s/g, '').replace(/[。！？!?」』）)―…—]+$/, '');
+      if (clen(m) < 4) return;
+      n++;
+      if (/(です|ます|ました|でした|ません|でしょう|ましょう|ください)$/.test(m)) pol++;
+    });
+    return n ? pol / n : null;
+  }
+  function retention(k) {
+    const all = i => model.B[i].map(b => b.text).join('\n');
+    const body = i => model.B[i].filter(b => b.kind !== 'h').map(b => b.text).join('\n');
+    const curve = p => clamp01((p - 0.5) / 0.5);
+    const items = [];
+    const al = keptTokens(all(0), all(k), ALNUM_RE);
+    items.push({ name: '英数字の表記', w: 35, has: al.total > 0, r: al.total ? curve(al.kept / al.total) : 1, raw: al.total ? `${al.kept}/${al.total} 残った` : '原文になし', lost: al.lost });
+    const tm = keptTerms(all(0), all(k));
+    items.push({ name: '用語', w: 25, has: tm.total > 0, r: tm.total ? curve(tm.kept / tm.total) : 1, raw: tm.total ? `${tm.kept}/${tm.total} 残った` : '原文になし', lost: tm.lost });
+    const p0 = politeRatio(body(0)), p1 = politeRatio(body(k)), okStyle = p0 !== null && p1 !== null;
+    items.push({ name: '文体', w: 25, has: okStyle, r: okStyle ? clamp01(1 - Math.abs(p1 - p0)) : 1, raw: okStyle ? `です・ます ${Math.round(p0 * 100)}% → ${Math.round(p1 * 100)}%` : '文がない' });
+    const cats = SYMBOLS.map(([name, re]) => ({ name, o: (all(0).match(re) || []).length, v: (all(k).match(re) || []).length })).filter(c => c.o > 0);
+    const symR = cats.length ? cats.reduce((a, c) => { const q = c.v / c.o; return a + (q < 1 ? curve(q) : clamp01(2 - q)); }, 0) / cats.length : 1;
+    items.push({ name: '記号', w: 15, has: cats.length > 0, r: symR, raw: cats.length ? cats.map(c => `${c.name} ${c.o}→${c.v}`).join('、') : '原文になし' });
+    items.forEach(i => { i.pts = i.has ? i.w * i.r : 0; });
+    const use = items.filter(i => i.has), wsum = use.reduce((a, i) => a + i.w, 0);
+    return { items, wsum, total: wsum ? Math.round(use.reduce((a, i) => a + i.pts, 0) / wsum * 100) : 100 };
+  }
+  function retGrade(s) { return s >= 90 ? 'よく保っている' : s >= 70 ? 'おおむね保っている' : s >= 50 ? '一部変わっている' : '大きく変わっている'; }
   function renderChange(S) {
     const texts = model.B.map(bs => bs.map(b => b.text).join('\n'));
     const cm = [null, changeMetrics(1), changeMetrics(2)];
+    const RT = [null, retention(1), retention(2)];
+    document.getElementById('retCards').innerHTML = [0, 1, 2].map(k => `<div class="scard"><span class="lbl"><span class="dot" style="background:${COLORS[k]}"></span>${esc(state.docs[k].label)}</span>` +
+      (k === 0 ? '<div class="big"><b>—</b></div><div class="meter"></div><span class="delta">比べる基準</span></div>'
+        : `<div class="big"><b>${RT[k].total}</b><small>/100</small><span class="grade${RT[k].total < 50 ? ' hi' : ''}">${retGrade(RT[k].total)}</span></div>
+        <div class="meter"><i style="width:${RT[k].total}%;background:${COLORS[k]}"></i></div><span class="delta">${RT[k].wsum < 100 ? `採点できた ${RT[k].wsum}点分を100点に換算` : '4つの指標で採点'}</span></div>`)).join('');
     const fmtDelta = (v, o) => { const d = v - o; return `<span class="delta">${d === 0 ? '±0' : (d > 0 ? '+' : '−') + Math.abs(d)}</span>`; };
     const lostList = l => l.length ? `<small class="raw">消えた: ${esc(l.slice(0, 8).join('、'))}${l.length > 8 ? ` ほか${l.length - 8}個` : ''}</small>` : '';
     const rowsHtml = [];
     const row = (name, note, cells) => rowsHtml.push(`<tr><th scope="row">${name}${note ? `<small class="raw">${note}</small>` : ''}</th>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`);
     const bar = (p, k) => `<div class="bar"><i style="width:${Math.min(100, p).toFixed(1)}%;background:${COLORS[k]}"></i></div>`;
+    RT[1].items.forEach((it, i) => row(`${it.name}(${it.w})`, '保持の点数', [0, 1, 2].map(k => {
+      if (k === 0) return '<span class="na">—</span>';
+      const x = RT[k].items[i];
+      if (!x.has) return `<span class="na">—</span><small class="raw">${esc(x.raw)}</small>`;
+      return `<div class="num">${x.pts.toFixed(1)}<small>/ ${x.w}点</small></div>${bar(x.r * 100, k)}<small class="raw">${esc(x.raw)}</small>${x.lost ? lostList(x.lost) : ''}`;
+    })));
     row('原文の文字が残った割合', '空白を除いた文字で数える', [0, 1, 2].map(k => k === 0 ? '<span class="na">—</span>' :
       `<div class="num">${cm[k].kept.toFixed(1)}<small>%</small></div>${bar(cm[k].kept, k)}`));
     row('書き足した文字の割合', '推敲後の文字のうち、原文になかった文字', [0, 1, 2].map(k => k === 0 ? '<span class="na">—</span>' :
@@ -1125,20 +1187,6 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     row('文の数', '', [0, 1, 2].map(k => `<div class="num">${S[k].n}<small>文</small>${k ? fmtDelta(S[k].n, S[0].n) : ''}</div>`));
     const unit = state.genre === 'novel' ? '行' : '段落';
     row(`${unit}の数`, state.genre === 'novel' ? '' : '見出し・箇条書きを含む', [0, 1, 2].map(k => `<div class="num">${model.B[k].length}<small>${unit}</small>${k ? fmtDelta(model.B[k].length, model.B[0].length) : ''}</div>`));
-    [['英数字の表記', '「15」「Ｐ２Ｐ」「PoW」など。全角・半角も区別する', ALNUM_RE], ['カタカナ語', '3文字以上のカタカナ語', KATA_RE]].forEach(([name, note, re]) => {
-      row(`${name}が残った割合`, note, [0, 1, 2].map(k => {
-        if (k === 0) { const n = tokenSet(texts[0], re).size; return `<div class="num">${n}<small>種類</small></div>`; }
-        const t = keptTokens(texts[0], texts[k], re);
-        if (!t.total) return '<span class="na">—</span>';
-        const p = t.kept / t.total * 100;
-        return `<div class="num">${p.toFixed(0)}<small>%(${t.kept}/${t.total})</small></div>${bar(p, k)}${lostList(t.lost)}`;
-      }));
-    });
-    SYMBOLS.forEach(([name, re]) => {
-      const cnt = texts.map(t => (t.match(re) || []).length);
-      if (!cnt.some(Boolean)) return;
-      row(`記号「${name}」の数`, '', cnt.map((c, k) => `<div class="num">${c}<small>個</small>${k ? fmtDelta(c, cnt[0]) : ''}</div>`));
-    });
     const head = '<thead><tr><th>指標</th>' + state.docs.map((d, k) => `<th><span class="dot" style="background:${COLORS[k]}"></span>${esc(d.label)}</th>`).join('') + '</tr></thead>';
     document.getElementById('chgTbl').innerHTML = head + '<tbody>' + rowsHtml.join('') + '</tbody>';
   }
