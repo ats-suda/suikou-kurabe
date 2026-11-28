@@ -31,7 +31,7 @@ The three scores are **not meaningful for English**: sentences are split only at
 
 ## Usage
 
-Download [suikou-kurabe.html](suikou-kurabe.html) and open it in a browser. No installation or server is needed. Click 「文章を差し替える」 (replace texts) at the top right to paste or load your own three texts, then 「この3つで比べる」 (compare these three).
+Open **https://ats-suda.github.io/suikou-kurabe/**, or download [suikou-kurabe.html](suikou-kurabe.html) and open it in a browser. No installation or server is needed. Click 「文章を差し替える」 (replace texts) at the top right to paste or load your own three texts, then 「この3つで比べる」 (compare these three).
 All processing happens in the browser; texts are stored only in the browser's localStorage. The only external request is for web fonts (Google Fonts).
 
 ## License

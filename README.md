@@ -12,7 +12,7 @@
 
 ## 使い方
 
-1. [suikou-kurabe.html](suikou-kurabe.html) をダウンロードして、ブラウザで開きます。インストールやサーバーは要りません。
+1. **https://ats-suda.github.io/suikou-kurabe/** を開きます。手元で使うときは、[suikou-kurabe.html](suikou-kurabe.html) をダウンロードしてブラウザで開きます。インストールやサーバーは要りません。
 2. 最初は見本(sample1:説明文)が表示されます。
 3. 自分の文章を比べるときは、右上の「文章を差し替える」を押し、3つの欄に文章を貼り付けるか、`.md` や `.txt` のファイルを読み込んで「この3つで比べる」を押します。
 
