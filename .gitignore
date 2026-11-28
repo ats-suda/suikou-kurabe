@@ -1,0 +1,3 @@
+# 手元にだけ置き、GitHub には上げないもの
+samples/raw/
+samples/*/old/
