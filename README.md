@@ -88,6 +88,7 @@ AIっぽい表現は、分類ごとに件数を数えます。行を押すと、
 ## サンプル
 
 `samples/` に、9つの原文と、その推敲結果(yomiyasu なし・あり、ほかのAIによる推敲)があります。
+`samples/10-entrecomp-en/` は英語の原文と、その推敲結果(Claude Code・Copilot)です。差分の表示を英語で試すときに使えます。
 原文を作ったAI、狙い、点数の一覧は [SAMPLES.md](SAMPLES.md) にまとめています。
 
 ```

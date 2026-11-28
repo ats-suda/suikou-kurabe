@@ -29,6 +29,8 @@ The comparison views work with any language:
 
 The three scores are **not meaningful for English**: sentences are split only at Japanese punctuation, and the readability and retention rules assume Japanese scripts. The phrase list for highlighting is editable, so you can add English phrases (e.g. "delve", "In conclusion") to mark them in the text.
 
+An English sample is in [samples/10-entrecomp-en/](samples/10-entrecomp-en/): an original text with typical AI-style phrasing (`10_original.md`) and two revisions, by Claude Code (`10_noskill.md`) and Copilot (`10_copilot.txt`). Load the three files to try the diff view.
+
 ## Usage
 
 Open **https://ats-suda.github.io/suikou-kurabe/**, or download [suikou-kurabe.html](suikou-kurabe.html) and open it in a browser. No installation or server is needed. Click 「文章を差し替える」 (replace texts) at the top right to paste or load your own three texts, then 「この3つで比べる」 (compare these three).

@@ -17,9 +17,16 @@ samples/02-night-station/
 └─ 02_copilot.txt      原文を作ったのとは別のAI(Copilot)で推敲したもの
 samples/04-injection-molding/
 └─ 04_gemini.txt       原文を作ったのとは別のAI(Gemini)で推敲したもの
+
+samples/10-entrecomp-en/   英語のサンプル
+├─ 10_original.md      原文(英語)
+├─ 10_noskill.md       Claude Code で推敲したもの
+├─ 10_copilot.txt      Copilot で推敲したもの
+└─ 10_noskill-ja.md    10_noskill.md を Claude Code で和訳したもの(参考)
 ```
 
-- 拡張子は、Markdown の書式を使う sample1 だけ `.md`、ほかは `.txt`。
+- 拡張子は、Markdown の書式を使う sample1・10 が `.md`、ほかは `.txt`(sample10 の copilot は書式が外れたため `.txt`)。
+- yomiyasu は日本語の推敲スキルなので、英語の sample10 には `skill` の版がない。
 - 推敲くらべには、比べたい3つ(例:`NN_original` `NN_noskill` `NN_skill`)を読み込む。「ファイルを選ぶ」で読み込むと、ファイル名の末尾(`_original` `_noskill` `_skill` `_copilot` `_gemini` など)から列の名前が自動で付く。
 - 以下の説明では、版を `original` `noskill` `skill` `copilot` `gemini` と呼ぶ。
 
@@ -50,8 +57,9 @@ samples/04-injection-molding/
 | 7 | [07-blockchain](samples/07-blockchain/) | Gemini(Hydrogen) | 説明文 | ブロックチェーン技術のコンセンサスアルゴリズム | わざと読みにくくする(最悪の条件) | 908字 |
 | 8 | [08-lunar-maintenance](samples/08-lunar-maintenance/) | Copilot | 小説 | 月面保守員 | 内容はやさしいが、構造が悪く読みにくい | 1,551字 |
 | 9 | [09-vending-machine](samples/09-vending-machine/) | Copilot | 説明文 | 自動販売機の仕組み | 内容はやさしいが、構造が悪く読みにくい | 1,173字 |
+| 10 | [10-entrecomp-en](samples/10-entrecomp-en/) | claude.ai のチャット(Sonnet 5.5) | 説明文(英語) | 日本版 EntreComp v1 の紹介 | 英語の文章に、AIが書きがちな癖をあえて多めに入れる | 463語 |
 
-- 字数は、空白と改行を除いた文字数。
+- 字数は、空白と改行を除いた文字数。英語の sample10 は語数。
 - sample6 のお題は説明に書かれていなかったため、内容から付けた。
 
 狙いで分けると、次の4つのグループになります。
@@ -62,6 +70,7 @@ samples/04-injection-molding/
 | 表示の試験 | 2・3 | ビューアで表示の違いが出やすい要素(推敲では残すべきもの)を壊さないか |
 | 自然な文章 | 4・5 | もともと読みやすい文章を、余計にいじらないか |
 | 読みにくい文章 | 6〜9 | 長い文や硬い言い回しを、どこまで読みやすく直せるか |
+| 英語 | 10 | 英語の文章で、差分の表示がどこまで使えるか(点数は英語では当てにならない) |
 
 ## 各サンプル
 
@@ -183,7 +192,32 @@ samples/04-injection-molding/
   - noskill は「投入した」→「入れた」、「押下する」→「押す」と漢語を開き、漢字の割合を下げた(45.7%→41.1%)。skill は文を分けたが漢語はそのままで、漢字の割合はむしろ上がった(47.6%)。
   - 箇条書きにした推敲結果はない。
 
+### sample10:Japan's EntreComp v1(英語)
+
+- **生成元**:claude.ai のチャット(Sonnet 5.5)
+- **種類**:説明文(英語、Markdown の見出し・太字・箇条書きあり)
+- **もとにした資料**:文部科学省「[日本版 EntreComp v1 ガイド](https://www.mext.go.jp/content/20250331-mxt_sanchi01-000041401_2.pdf)」(2025年3月31日版)。背景は p.2〜3、構造は p.2 と p.14、広義の起業家精神と対象外のテーマは p.5〜6、v1 が暫定版であることは p.7 に対応する。
+- **狙い**:内容は資料に沿わせ、文体にはAIが書きがちな癖をあえて多めに入れた英語の文章。仕込んだ癖は次のとおり。
+  - 「In today's rapidly evolving … landscape」「cornerstone」「pivotal」「delves」などの定番語
+  - 「It is worth noting」「Notably」「Importantly」「Perhaps most importantly」などの強調の前置き
+  - 「not merely X, but Y」の対比構文
+  - 太字付きの箇条書きと、三点列挙
+  - 「powerful tool」「valuable roadmap」「has the potential to transform」など、中身の薄い称賛
+  - 冒頭の背景説明と、末尾の「In conclusion」による内容の繰り返し
+- **推敲の指示**
+  - noskill:Claude Code に「次の文章を、Claude 以外の外部ツールを使わずに読みやすい自然な英語に推敲してください。意味と事実は変えないでください。」と頼んだ。続けて、推敲結果を和訳させたものが `10_noskill-ja.md`。
+  - copilot:「次の文章を、読みやすい自然な英語に推敲してください。意味と事実は変えないでください。」と頼んだ。返答から推敲した本文だけを切り出し、前置きと「Main improvements」の説明は除いた。
+- **推敲くらべで見えたこと**
+  - 原文の文字が残った割合は noskill 86% / copilot 84%、書き足した文字は 8% / 19%。
+  - 仕込んだ定型語のうち、noskill は「cornerstone」「delves」「worth noting」「Notably」「Importantly」「not merely」「powerful」「In conclusion」などを消した。copilot は「pivotal」「landscape」「Importantly」「Perhaps most importantly」「Ultimately」を残し、「not merely」を「not simply」に言い換えている。
+  - 「valuable roadmap」「has the potential to」は、どちらも残している。
+  - copilot の返答では、見出し・箇条書き・太字の記号がすべて外れている(チャット画面からの貼り付けで外れた可能性もある)。AIっぽさの点数が原文32 / noskill 32 / copilot 20 と下がって見えるのは、この「見出し・箇条書きの型」(12点)が消えたためで、言い回しの差ではない。
+  - 事実(2016年、3つの領域・15のコンピテンシー・442の学習成果、3つのコンピテンシーと10のスキル、対象外の4つのテーマ)は、どちらも保っている。
+- **注意**:3つの点数は日本語向けの指標なので、英語では当てにならない(文を日本語の句点でしか区切らないため、段落や箇条書きの1項目が丸ごと1文の扱いになる)。差分の表示と、文字が残った割合・書き足した割合だけを見る。
+
 ## 点数の一覧
+
+英語の sample10 は、以下の表には入れていない。
 
 推敲くらべの3つの点数を並べる。読みやすさと保持は組にして見る(読みやすさだけならたくさん直すほど上がり、保持だけなら何も直さないほど上がるため)。
 
