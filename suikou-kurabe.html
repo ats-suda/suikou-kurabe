@@ -57,6 +57,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   display: grid; gap: 20px;
 }
 header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+.top-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+a.btn { display: inline-block; text-decoration: none; }
 h1 { font-size: 24px; font-weight: 600; margin: 0; letter-spacing: .04em; text-wrap: balance; }
 h1 + p { margin: 2px 0 0; color: var(--muted); }
 h2 { font-size: 13px; font-weight: 600; margin: 0; letter-spacing: .08em; color: var(--muted); }
@@ -331,7 +333,10 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       <h1>推敲くらべ</h1>
       <p>原文と2つの推敲結果を、段落ごとに並べて見比べます。色は原文からの変更を示します。</p>
     </div>
-    <button type="button" id="swapToggle" aria-expanded="false" aria-controls="swap">文章を差し替える</button>
+    <div class="top-actions">
+      <a class="btn" href="https://github.com/ats-suda/suikou-kurabe" target="_blank" rel="noopener">説明とソース(GitHub)</a>
+      <button type="button" id="swapToggle" aria-expanded="false" aria-controls="swap">文章を差し替える</button>
+    </div>
   </header>
 
   <section class="swap" id="swap" hidden>
