@@ -4,12 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>推敲くらべ</title>
-<!-- GitHub Pages の入口。推敲くらべ本体(suikou-kurabe.html)へ移る -->
-<meta http-equiv="refresh" content="0; url=suikou-kurabe.html">
-<link rel="canonical" href="suikou-kurabe.html">
-<script>location.replace('suikou-kurabe.html' + location.search + location.hash);</script>
+<meta name="description" content="日本語の文章の、推敲の前と後を3列に並べて見比べる、1ファイルのHTMLの道具です。">
+<!-- GitHub Pages の入口。推敲くらべ本体(suikou-kurabe.html)へのリンクを置く案内のページ -->
+<style>
+  :root { --paper: #f6f7f9; --surface: #fff; --ink: #1f2430; --muted: #5b6372; --line: #dde1e7; --accent: #2b5b8a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #15181d; --surface: #1d2128; --ink: #e6e8ec; --muted: #a2a9b5; --line: #343a44; --accent: #7fb0e0; }
+  }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif; line-height: 1.8; }
+  main { max-width: 640px; margin: 0 auto; padding: 48px 16px 64px; }
+  h1 { font-size: 28px; font-weight: 600; margin: 0 0 12px; letter-spacing: .04em; }
+  p { margin: 0 0 12px; }
+  .en { color: var(--muted); font-size: 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0; }
+  a.btn { display: inline-block; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; }
+  a.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+  a.btn:hover { border-color: var(--accent); }
+  .note { color: var(--muted); font-size: 13px; }
+</style>
 </head>
 <body>
-<p><a href="suikou-kurabe.html">推敲くらべを開く</a></p>
+<main>
+  <h1>推敲くらべ</h1>
+  <p>日本語の文章の、推敲の前(原文)と後を3列に並べて見比べる、1ファイルのHTMLの道具です。変わった文字を色で示し、「読みやすさ」「保持」「AIっぽさ」の3つを0〜100点で数えます。</p>
+  <p class="en">A single-file HTML tool that puts an original text and two revised versions side by side and highlights what changed. The scores are for Japanese; the diff view works for any language.</p>
+  <div class="actions">
+    <a class="btn primary" href="suikou-kurabe.html">推敲くらべを開く</a>
+    <a class="btn" href="https://github.com/ats-suda/suikou-kurabe">説明とソース(GitHub)</a>
+  </div>
+  <p class="note">文章はブラウザの中だけで処理し、どこにも送りません。MIT License。</p>
+</main>
 </body>
 </html>
