@@ -5,19 +5,21 @@ yomiyasu(日本語の推敲スキル)の効果を確かめるための原文と�
 
 ## ファイルの置き場所と名前
 
-サンプルごとに `samples/` の下にフォルダがあり、中のファイル名は共通です。
+サンプルごとに `samples/` の下にフォルダがあります。ファイル名は「サンプル番号(2桁)_版.拡張子」です。
 
 ```
 samples/01-3d-printer/
-├─ original.md      原文
-├─ noskill.md       Claude Code で、yomiyasu を使わずに推敲したもの
-├─ skill.md         Claude Code で、yomiyasu(改良後の版)を使って推敲したもの
+├─ 01_original.md      原文
+├─ 01_noskill.md       Claude Code で、yomiyasu を使わずに推敲したもの
+├─ 01_skill.md         Claude Code で、yomiyasu(改良後の版)を使って推敲したもの
 └─ old/
-    └─ skill-v1.md  改良前の yomiyasu で推敲したもの(sample1〜3 だけ)
+    └─ 01_skill-v1.md  改良前の yomiyasu で推敲したもの(sample1〜3 だけ)
 ```
 
 - 拡張子は、Markdown の書式を使う sample1 だけ `.md`、ほかは `.txt`。
-- 推敲くらべには `original` `noskill` `skill` の3つを読み込む。`old/` は比較には使わず、yomiyasu の版による違いを確かめたいときのために残している。
+- 推敲くらべには `NN_original` `NN_noskill` `NN_skill` の3つを読み込む。「ファイルを選ぶ」で読み込むと、ファイル名の `_original` `_noskill` `_skill` から列の名前が自動で付く。
+- `old/` は比較には使わず、yomiyasu の版による違いを確かめたいときのために残している。
+- 以下の説明では、版を `original` `noskill` `skill` `skill-v1` と呼ぶ。
 
 ## 一覧
 
@@ -35,7 +37,7 @@ samples/01-3d-printer/
 
 - 字数は、空白と改行を除いた文字数。
 - sample6 のお題は説明に書かれていなかったため、内容から付けた。
-- 2026-11-28 に、フォルダ直下の `sampleN.txt` `sampleN_推敲_NoSkill.txt` などから今の形に移した。改良前の `_推敲_Skill` は `old/skill-v1`、改良後の `_推敲_Skill2` は `skill` になっている(sample4〜9 の `_推敲_Skill` は改良後の版なので `skill`)。
+- 2026-11-28 に、フォルダ直下の `sampleN.txt` `sampleN_推敲_NoSkill.txt` などから今の形に移した。改良前の `_推敲_Skill` は `old/NN_skill-v1`、改良後の `_推敲_Skill2` は `NN_skill` になっている(sample4〜9 の `_推敲_Skill` は改良後の版なので `NN_skill`)。
 
 狙いで分けると、次の4つのグループになります。
 
