@@ -381,6 +381,14 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     </details>
   </section>
 
+  <section class="panel score" aria-label="原文からの変更">
+    <div class="score-head">
+      <h2>原文からの変更</h2>
+      <p class="note">どれだけ書き換えたか、原文の表記や用語がどれだけ残っているかを示します。点数ではなく、直し方の違いを見るための数値です。変更が多いこと自体は、よいことでも悪いことでもありません。意味や表記を保つべき文章(試験用の文章など)では、残った割合が手がかりになります。</p>
+    </div>
+    <div class="scroll-x"><table class="stats score-tbl read-tbl" id="chgTbl"></table></div>
+  </section>
+
   <section class="summary">
     <div class="panel">
       <h2>文の長さと量</h2>
@@ -881,6 +889,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     document.getElementById('stats').innerHTML = head + '<tbody>' + body + '</tbody>';
     renderScore(S);
     renderReadability(S);
+    renderChange(S);
 
     const maxLen = Math.max(state.threshold * 1.15, ...S.map(s => s.max), 1);
     document.getElementById('strip').innerHTML = S.map((s, k) =>
@@ -1067,6 +1076,72 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       ['「の」の3連続(5点)', '0か所で満点、1000字あたり3か所以上で0点。']
     ]
   };
+  /* ---- 原文からの変更量と保持 ---- */
+  const nws = s => clen(s.replace(/\s/g, ''));
+  const tokenSet = (text, re) => new Set(text.match(re) || []);
+  const ALNUM_RE = /[A-Za-z0-9Ａ-Ｚａ-ｚ０-９]+/g;
+  const KATA_RE = /[ァ-ヴヵヶー]{3,}/g;
+  const SYMBOLS = [['――', /―{2}|—{2}/g], ['……', /…{2}/g], ['「」', /「/g], ['『』', /『/g], ['()', /[（(]/g]];
+  // 2つの文字列の最長共通部分列の長さ(2行分のメモリで計算する)
+  function lcsLen(a, b) {
+    let prev = new Uint16Array(b.length + 1), cur = new Uint16Array(b.length + 1);
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+      [prev, cur] = [cur, prev];
+    }
+    return prev[b.length];
+  }
+  function changeMetrics(k) {
+    // k: 1 または 2(比べる側の列)。段落の分け方に左右されないよう、文章全体(空白を除く)で比べる
+    const { B, rows } = model;
+    const a = Array.from(B[0].map(b => b.text).join('').replace(/\s/g, ''));
+    const b = Array.from(B[k].map(x => x.text).join('').replace(/\s/g, ''));
+    let eq;
+    if (a.length * b.length <= 2e7 && a.length < 65535 && b.length < 65535) eq = lcsLen(a, b);
+    else {
+      // 長すぎる文章は、段落ごとの差分を足し合わせる(段落が分かれた場合は少なめに出る)
+      eq = 0;
+      rows.forEach(r => { if (r.o !== null && r.v[k - 1] !== null) r.diff[k - 1].forEach(op => { if (op.t === 'eq') eq += nws(op.s); }); });
+    }
+    return { kept: a.length ? eq / a.length * 100 : 100, added: b.length ? (b.length - eq) / b.length * 100 : 0 };
+  }
+  function keptTokens(oText, vText, re) {
+    const o = [...tokenSet(oText, re)], v = tokenSet(vText, re);
+    const lost = o.filter(t => !v.has(t));
+    return { total: o.length, kept: o.length - lost.length, lost };
+  }
+  function renderChange(S) {
+    const texts = model.B.map(bs => bs.map(b => b.text).join('\n'));
+    const cm = [null, changeMetrics(1), changeMetrics(2)];
+    const fmtDelta = (v, o) => { const d = v - o; return `<span class="delta">${d === 0 ? '±0' : (d > 0 ? '+' : '−') + Math.abs(d)}</span>`; };
+    const lostList = l => l.length ? `<small class="raw">消えた: ${esc(l.slice(0, 8).join('、'))}${l.length > 8 ? ` ほか${l.length - 8}個` : ''}</small>` : '';
+    const rowsHtml = [];
+    const row = (name, note, cells) => rowsHtml.push(`<tr><th scope="row">${name}${note ? `<small class="raw">${note}</small>` : ''}</th>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`);
+    const bar = (p, k) => `<div class="bar"><i style="width:${Math.min(100, p).toFixed(1)}%;background:${COLORS[k]}"></i></div>`;
+    row('原文の文字が残った割合', '空白を除いた文字で数える', [0, 1, 2].map(k => k === 0 ? '<span class="na">—</span>' :
+      `<div class="num">${cm[k].kept.toFixed(1)}<small>%</small></div>${bar(cm[k].kept, k)}`));
+    row('書き足した文字の割合', '推敲後の文字のうち、原文になかった文字', [0, 1, 2].map(k => k === 0 ? '<span class="na">—</span>' :
+      `<div class="num">${cm[k].added.toFixed(1)}<small>%</small></div>${bar(cm[k].added, k)}`));
+    row('文の数', '', [0, 1, 2].map(k => `<div class="num">${S[k].n}<small>文</small>${k ? fmtDelta(S[k].n, S[0].n) : ''}</div>`));
+    const unit = state.genre === 'novel' ? '行' : '段落';
+    row(`${unit}の数`, state.genre === 'novel' ? '' : '見出し・箇条書きを含む', [0, 1, 2].map(k => `<div class="num">${model.B[k].length}<small>${unit}</small>${k ? fmtDelta(model.B[k].length, model.B[0].length) : ''}</div>`));
+    [['英数字の表記', '「15」「Ｐ２Ｐ」「PoW」など。全角・半角も区別する', ALNUM_RE], ['カタカナ語', '3文字以上のカタカナ語', KATA_RE]].forEach(([name, note, re]) => {
+      row(`${name}が残った割合`, note, [0, 1, 2].map(k => {
+        if (k === 0) { const n = tokenSet(texts[0], re).size; return `<div class="num">${n}<small>種類</small></div>`; }
+        const t = keptTokens(texts[0], texts[k], re);
+        if (!t.total) return '<span class="na">—</span>';
+        const p = t.kept / t.total * 100;
+        return `<div class="num">${p.toFixed(0)}<small>%(${t.kept}/${t.total})</small></div>${bar(p, k)}${lostList(t.lost)}`;
+      }));
+    });
+    SYMBOLS.forEach(([name, re]) => {
+      const cnt = texts.map(t => (t.match(re) || []).length);
+      if (!cnt.some(Boolean)) return;
+      row(`記号「${name}」の数`, '', cnt.map((c, k) => `<div class="num">${c}<small>個</small>${k ? fmtDelta(c, cnt[0]) : ''}</div>`));
+    });
+    const head = '<thead><tr><th>指標</th>' + state.docs.map((d, k) => `<th><span class="dot" style="background:${COLORS[k]}"></span>${esc(d.label)}</th>`).join('') + '</tr></thead>';
+    document.getElementById('chgTbl').innerHTML = head + '<tbody>' + rowsHtml.join('') + '</tbody>';
+  }
   function readGrade(s) { return s >= 80 ? '読みやすい' : s >= 60 ? 'おおむね読みやすい' : s >= 40 ? 'やや読みにくい' : '読みにくい'; }
   function renderReadability(S) {
     const RR = S.map((st, k) => readability(st, model.B[k]));
