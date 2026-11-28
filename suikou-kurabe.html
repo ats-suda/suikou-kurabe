@@ -371,9 +371,14 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
   <section class="panel score" aria-label="読みやすさの数値">
     <div class="score-head">
       <h2>読みやすさ</h2>
-      <p class="note">AIっぽさとは別に、読みやすさにかかわる数値を並べます。目安から外れた値に印を付けます。目安は一般的な文章指導でよく使われる範囲で、文章の目的によって変わります。</p>
+      <p class="note">0〜100点。高いほど読みやすい文章です。文の長さや文字の種類から機械的に数えた目安で、内容のわかりやすさや構成は見ていません。目安は一般的な文章指導でよく使われる範囲で、文章の目的によって変わります。</p>
     </div>
+    <div class="score-cards" id="readCards"></div>
     <div class="scroll-x"><table class="stats score-tbl read-tbl" id="readTbl"></table></div>
+    <details class="pat">
+      <summary>点数の出し方</summary>
+      <ul class="rules" id="readRules"></ul>
+    </details>
   </section>
 
   <section class="summary">
@@ -1010,28 +1015,76 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     const passive = st.sents.filter(s => PASSIVE_RE.test(s)).length;
     const paren = (text.match(/[（(][^）)\n]{1,40}[）)]/g) || []).length;
     const dlg = body.filter(b => /^[ 　]*[「『]/.test(b.text)).length;
-    const n = st.n || 1;
+    const n = st.n || 1, novel = state.genre === 'novel';
+    const per1k = x => st.total ? x / st.total * 1000 : 0;
+    // 各行: 目安(lo〜hi)の内側なら満点、badLo / badHi に向かって直線的に減り、そこで0点
     const rows = [
-      { name: '漢字の割合', v: kanji / L * 100, unit: '%', dec: 1, goal: '20〜35%', lo: 20, hi: 35 },
-      { name: 'カタカナの割合', v: kata / L * 100, unit: '%', dec: 1, goal: '10%以下', hi: 10 },
-      { name: '平均の文長', v: st.avg, unit: '字', dec: 1, goal: '40字以下', hi: 40 },
-      { name: '1文あたりの読点', v: commas / n, unit: '個', dec: 2, goal: '1〜3個', lo: 1, hi: 3 },
-      { name: '「の」の3連続', v: noChain, unit: 'か所', dec: 0, goal: '0か所', hi: 0 },
-      { name: '受け身で終わる文', v: passive / n * 100, unit: '%', dec: 0, goal: '20%以下', hi: 20 },
-      { name: '括弧書き', v: st.total ? paren / st.total * 1000 : 0, unit: '回/1000字', dec: 1, goal: '5回以下', hi: 5 }
+      { name: '平均の文長', v: st.avg, unit: '字', dec: 1, hi: novel ? 35 : 40, badHi: novel ? 70 : 80, w: novel ? 35 : 25 },
+      { name: '長い文の割合', v: st.n ? st.over / st.n * 100 : 0, unit: '%', dec: 0, hi: 20, badHi: 60, w: 15, note: `${state.threshold}字以上` },
+      { name: '漢字の割合', v: kanji / L * 100, unit: '%', dec: 1, lo: 20, hi: 35, badLo: 10, badHi: 50, w: 20 },
+      { name: '1文あたりの読点', v: commas / n, unit: '個', dec: 2, lo: novel ? 0.5 : 1, hi: 3, badLo: 0, badHi: 6, w: 10 },
+      { name: '受け身で終わる文', v: passive / n * 100, unit: '%', dec: 0, hi: 20, badHi: 60, w: novel ? 5 : 10 },
+      { name: '括弧書き', v: per1k(paren), unit: '回/1000字', dec: 1, hi: 5, badHi: 25, w: novel ? 5 : 10 },
+      { name: 'カタカナの割合', v: kata / L * 100, unit: '%', dec: 1, hi: 10, badHi: 30, w: 5 },
+      { name: '「の」の3連続', v: noChain, unit: 'か所', dec: 0, hi: 0, badHi: 3, w: 5, per: per1k(noChain) }
     ];
-    if (state.genre === 'novel') rows.push({ name: '会話の行の割合', v: body.length ? dlg / body.length * 100 : 0, unit: '%', dec: 0, goal: '(目安なし)' });
-    return rows;
+    rows.forEach(x => {
+      const v = x.per !== undefined ? x.per : x.v;
+      let r = 1;
+      if (x.lo !== undefined && v < x.lo) r = clamp01((v - x.badLo) / (x.lo - x.badLo));
+      if (x.hi !== undefined && v > x.hi) r = clamp01((x.badHi - v) / (x.badHi - x.hi));
+      x.r = r; x.pts = x.w * r;
+      const f = y => +y.toFixed(x.dec);
+      x.goal = x.lo !== undefined ? `${f(x.lo)}〜${f(x.hi)}${x.unit}` : `${f(x.hi)}${x.unit}以下`;
+      if (x.per !== undefined) x.goal = '0か所';
+    });
+    if (novel) rows.push({ name: '会話の行の割合', v: body.length ? dlg / body.length * 100 : 0, unit: '%', dec: 0, goal: '(点数に含めない)' });
+    return { rows, total: Math.round(rows.reduce((a, x) => a + (x.pts || 0), 0)) };
   }
+  const RULES_READ = {
+    expo: [
+      ['平均の文長(25点)', '40字以下で満点、80字以上で0点。'],
+      ['長い文の割合(15点)', '「長い文の目安」以上の文が20%以下で満点、60%以上で0点。'],
+      ['漢字の割合(20点)', '20〜35%で満点。10%以下、または50%以上で0点。'],
+      ['1文あたりの読点(10点)', '1〜3個で満点。0個、または6個以上で0点。'],
+      ['受け身で終わる文(10点)', '20%以下で満点、60%以上で0点。'],
+      ['括弧書き(10点)', '1000字あたり5回以下で満点、25回以上で0点。'],
+      ['カタカナの割合(5点)', '10%以下で満点、30%以上で0点。'],
+      ['「の」の3連続(5点)', '0か所で満点、1000字あたり3か所以上で0点。']
+    ],
+    novel: [
+      ['平均の文長(35点)', '35字以下で満点、70字以上で0点。'],
+      ['長い文の割合(15点)', '「長い文の目安」以上の文が20%以下で満点、60%以上で0点。'],
+      ['漢字の割合(20点)', '20〜35%で満点。10%以下、または50%以上で0点。'],
+      ['1文あたりの読点(10点)', '0.5〜3個で満点。0個、または6個以上で0点(短い会話の行が多いため、下限を説明文より下げている)。'],
+      ['受け身で終わる文(5点)', '20%以下で満点、60%以上で0点。'],
+      ['括弧書き(5点)', '1000字あたり5回以下で満点、25回以上で0点。'],
+      ['カタカナの割合(5点)', '10%以下で満点、30%以上で0点。'],
+      ['「の」の3連続(5点)', '0か所で満点、1000字あたり3か所以上で0点。']
+    ]
+  };
+  function readGrade(s) { return s >= 80 ? '読みやすい' : s >= 60 ? 'おおむね読みやすい' : s >= 40 ? 'やや読みにくい' : '読みにくい'; }
   function renderReadability(S) {
-    const R = S.map((st, k) => readability(st, model.B[k]));
-    const head = '<thead><tr><th>指標</th><th>目安</th>' + state.docs.map((d, k) => `<th><span class="dot" style="background:${COLORS[k]}"></span>${esc(d.label)}</th>`).join('') + '</tr></thead>';
-    const body = R[0].map((row, i) => `<tr><th scope="row">${row.name}</th><td class="goal">${row.goal}</td>` + R.map((rr, k) => {
+    const RR = S.map((st, k) => readability(st, model.B[k]));
+    document.getElementById('readCards').innerHTML = RR.map((s, k) => {
+      const d = s.total - RR[0].total;
+      return `<div class="scard"><span class="lbl"><span class="dot" style="background:${COLORS[k]}"></span>${esc(state.docs[k].label)}</span>
+        <div class="big"><b>${s.total}</b><small>/100</small><span class="grade${s.total < 40 ? ' hi' : ''}">${readGrade(s.total)}</span></div>
+        <div class="meter"><i style="width:${s.total}%;background:${COLORS[k]}"></i></div>
+        <span class="delta">${k === 0 ? '比べる基準' : '原文より ' + (d === 0 ? '±0' : (d > 0 ? '+' : '−') + Math.abs(d)) + '点'}</span></div>`;
+    }).join('');
+    document.getElementById('readRules').innerHTML = RULES_READ[state.genre].map(([a, b]) => `<li><b>${a}</b>:${b}</li>`).join('') +
+      '<li><b>扱わないもの</b>:語の難しさ(「押下」と「押す」の違いなど)は漢字の割合を通して間接的に見るだけです。見出しや段落の分け方などの構成も点数に入りません。</li>';
+    const R = RR.map(s => s.rows);
+    const head = '<thead><tr><th>指標(配点)</th><th>目安</th>' + state.docs.map((d, k) => `<th><span class="dot" style="background:${COLORS[k]}"></span>${esc(d.label)}</th>`).join('') + '</tr></thead>';
+    const body = R[0].map((row, i) => `<tr><th scope="row">${row.name}${row.w ? `(${row.w})` : ''}${row.note ? `<small class="raw">${row.note}</small>` : ''}</th><td class="goal">${row.goal}</td>` + R.map((rr, k) => {
       const x = rr[i], v = +x.v.toFixed(x.dec);
-      const st = (x.lo !== undefined && v < x.lo) ? '少ない' : (x.hi !== undefined && v > x.hi) ? '多い' : (x.lo !== undefined || x.hi !== undefined) ? '目安内' : '';
+      const vv = x.per !== undefined ? x.per : v;
+      const st = x.w === undefined ? '' : (x.lo !== undefined && vv < x.lo) ? '少ない' : (x.hi !== undefined && vv > x.hi) ? '多い' : '目安内';
       let delta = '';
       if (k > 0) { const d = v - +R[0][i].v.toFixed(x.dec); delta = `<span class="delta">${d === 0 ? '±0' : (d > 0 ? '+' : '−') + Math.abs(d).toFixed(x.dec)}</span>`; }
-      return `<td><div class="num">${v.toFixed(x.dec)}<small>${x.unit}</small>${delta}</div>${st ? `<span class="chip-s${st === '目安内' ? '' : ' warn'}">${st}</span>` : ''}</td>`;
+      return `<td><div class="num">${v.toFixed(x.dec)}<small>${x.unit}</small>${delta}</div>${st ? `<span class="chip-s${st === '目安内' ? '' : ' warn'}">${st}</span>` : ''}` +
+        (x.w !== undefined ? `<div class="bar"><i style="width:${(x.r * 100).toFixed(1)}%;background:${COLORS[k]}"></i></div><small class="raw">${x.pts.toFixed(1)} / ${x.w}点</small>` : '') + '</td>';
     }).join('') + '</tr>').join('');
     document.getElementById('readTbl').innerHTML = head + '<tbody>' + body + '</tbody>';
   }
