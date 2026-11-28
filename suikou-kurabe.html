@@ -231,6 +231,15 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
 .read-tbl .chip-s { display: inline-block; font-family: var(--font-ui); font-size: 11px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
 .read-tbl .chip-s.warn { border-color: var(--warn); color: var(--warn); }
 .read-tbl td.goal { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.about { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.about h2 { color: var(--ink); }
+.about .lead { margin: 0; max-width: 80ch; }
+.about-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.about-grid div { display: grid; gap: 2px; padding: 8px 10px; background: var(--paper); border-radius: 6px; }
+.about-grid b { font-weight: 600; }
+.about-grid span { font-size: 13px; color: var(--muted); }
+.about .note { margin: 0; font-size: 12px; color: var(--muted); max-width: 90ch; }
+.about .note b { color: var(--ink); font-weight: 500; }
 .rules { margin: 8px 0 0; padding-left: 1.2em; font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
 .rules b { color: var(--ink); font-weight: 500; }
 
@@ -324,6 +333,17 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     </div>
     <button type="button" id="swapToggle" aria-expanded="false" aria-controls="swap">文章を差し替える</button>
   </header>
+
+  <section class="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">このページで数えるもの</h2>
+    <p class="lead">推敲の前(原文)と後の文章を比べて、文字の種類と文の形から次の3つを点数にします。もとは、AIが書いた日本語を整える推敲スキル yomiyasu の効果を確かめるために作りましたが、ほかの推敲や書き直しの比較にも使えます。</p>
+    <div class="about-grid">
+      <div><b>読みやすさ</b><span>文の長さ、長い文の割合、漢字・カタカナの割合、読点、受け身、括弧書き、「の」の連続。高いほど読みやすい。</span></div>
+      <div><b>保持</b><span>原文の英数字の表記、用語、文体(です・ます/だ・である)、記号が残っているか。高いほど原文を保っている。</span></div>
+      <div><b>AIっぽさ</b><span>AIが書きがちな決まり文句や型。説明文は「〜と言えるでしょう」「以上のように」、太字の見出し付き箇条書きなど。小説は決まった修飾・比喩、気持ちの説明、記号の多用など。高いほどAIっぽい。</span></div>
+    </div>
+    <p class="note"><b>数えないもの</b>:文章をAIが書いたかどうかの判定、意味や事実の正しさ、主語と述語の対応、比喩が自然かどうか。yomiyasu が整える4つのうち、「不要な装飾」「コピー調」と「不自然な比喩」はAIっぽさの一覧で一部を数えますが、「曖昧な主述関係」は数えていません。数えないものは、人が読んで確かめてください。</p>
+  </section>
 
   <section class="swap" id="swap" hidden>
     <div class="swap-grid" id="swapGrid"></div>
@@ -473,12 +493,26 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     '# 決まった導入', '本稿では', '以下のような', 'について考察', 'を指します',
     '# カタカナの決まり文句', 'アプローチ', 'メカニズム', 'ソリューション'
   ].join('\n');
-  const DEFAULT_NOVEL = [
+  // 以前の初期一覧(保存された一覧がこれと同じなら、新しい初期一覧に置き換える)
+  const OLD_DEFAULT_NOVEL = [
     '# 決まった修飾', '思わず', '静かに', 'ゆっくりと', 'そっと', '不意に', 'ふと', 'わずかに', 'まるで', '軽やかな',
     '# 決まった比喩・言い回し', 'のように', 'かのように', '切り裂くように', '吸い込まれるように', '息を呑', '息をの',
     '胸が高鳴', '胸の奥', '心臓が跳ね', '肩が跳ね', '背筋が凍', '時が止まった', '悪戯っぽく', 'いたずらっぽく',
     '# 気持ちの説明', '驚いた', '驚きを', '不安になっ', '不安を覚え', '安堵し', '恐怖を感じ', '胸が締め付け',
     '戸惑っ', '戸惑い', '嬉しかった', '悲しかった', '感じた', '覚えた', '気がした',
+    '# 記号', '――', '……'
+  ].join('\n');
+  const DEFAULT_NOVEL = [
+    '# 決まった修飾', '思わず', '静かに', 'ゆっくりと', 'そっと', '不意に', 'ふと', 'わずかに', '微かに', 'かすかに',
+    'まるで', '軽やかな', 'どこか', '一瞬', '次の瞬間', 'その瞬間', '刹那',
+    '# 決まった比喩・言い回し', 'のように', 'かのように', '切り裂くように', '吸い込まれるように', '息を呑', '息をの',
+    '胸が高鳴', '胸の奥', '心臓が跳ね', '肩が跳ね', '背筋が凍', '時が止まった', '悪戯っぽく', 'いたずらっぽく',
+    '静寂が', '静寂を', '闇に溶け', '虚空', '光の粒子', '漆黒の', '青白い', '燐光', '星々',
+    '唇を噛', '拳を握', '目を見開', '頬を伝', '言葉を失', '喉が鳴', '吐息',
+    '# 決まった展開・締め', '運命の', '歯車が', '知る由もなかった', '始まりに過ぎなかった', '予感がした', 'まだ知らない',
+    '# 気持ちの説明', '驚いた', '驚きを', '不安になっ', '不安を覚え', '安堵し', '恐怖を感じ', '胸が締め付け',
+    '戸惑っ', '戸惑い', '嬉しかった', '悲しかった', '感じた', '覚えた', '気がした',
+    '言いようのない', '何とも言えない', '不思議な感覚', '懐かしさ', '切なさ', '寂しさ', '温かいもの',
     '# 記号', '――', '……'
   ].join('\n');
   const SAMPLE = [
@@ -499,7 +533,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
   const state = {
     docs: (saved && Array.isArray(saved.docs) && saved.docs.length === 3) ? saved.docs : SAMPLE.map(d => ({ ...d })),
     patternsText: (saved && typeof saved.patternsText === 'string' && saved.patternsText !== OLD_DEFAULT_PATTERNS) ? saved.patternsText : DEFAULT_PATTERNS,
-    patternsNovel: (saved && typeof saved.patternsNovel === 'string') ? saved.patternsNovel : DEFAULT_NOVEL,
+    patternsNovel: (saved && typeof saved.patternsNovel === 'string' && saved.patternsNovel !== OLD_DEFAULT_NOVEL) ? saved.patternsNovel : DEFAULT_NOVEL,
     genreChoice: (saved && ['auto', 'expo', 'novel'].includes(saved.genreChoice)) ? saved.genreChoice : 'auto',
     genre: 'expo',
     threshold: (saved && saved.threshold) || 50,
@@ -996,7 +1030,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     const freq = {}; ends.forEach(e => { freq[e] = (freq[e] || 0) + 1; });
     const top = Object.entries(freq).sort((a, b) => b[1] - a[1])[0];
     const items = [
-      { name: '決まった修飾・比喩', w: 35, r: clamp01(per1k(deco) / 15), raw: `${per1k(deco).toFixed(1)}件/1000字` },
+      { name: '決まった修飾・比喩・展開', w: 35, r: clamp01(per1k(deco) / 15), raw: `${per1k(deco).toFixed(1)}件/1000字` },
       { name: '気持ちの説明しすぎ', w: 25, r: clamp01(per1k(feel) / 6), raw: `${per1k(feel).toFixed(1)}件/1000字` },
       { name: '文末の単調さ', w: 20, r: clamp01((ratio - 0.5) / 0.4), raw: ends.length ? `同じ文末が続く割合 ${Math.round(ratio * 100)}%、最長${maxRun}文連続、「${top[0]}」で終わる文が${Math.round(top[1] / ends.length * 100)}%` : '地の文なし' },
       { name: '記号の多用', w: 20, r: clamp01(per1k(sym) / 12), raw: `${per1k(sym).toFixed(1)}回/1000字(読み仮名の括弧 ${ruby}回を含む)`, notation: true }
@@ -1016,7 +1050,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       ['締めくくりの型(8点)', '最後の見出しが「まとめ」「今後の展望」など(4点)、最後の段落が「以上のように」などで始まるか「今後」を含む(4点)。']
     ],
     novel: [
-      ['決まった修飾・比喩(35点)', '一覧のうち「気持ち」「記号」以外の分類の表現が1000字あたり何件あるか。0件で0点、15件以上で満点。'],
+      ['決まった修飾・比喩・展開(35点)', '一覧のうち「気持ち」「記号」以外の分類(決まった修飾、決まった比喩・言い回し、決まった展開・締め)の表現が1000字あたり何件あるか。0件で0点、15件以上で満点。'],
       ['気持ちの説明しすぎ(25点)', '分類名に「気持ち」を含む表現(「驚いた」「不安になった」など)が1000字あたり何件あるか。0件で0点、6件以上で満点。'],
       ['文末の単調さ(20点)', '地の文で、前の文と同じ文字で終わる文の割合。50%以下で0点、90%以上で満点。会話の行は数えません。'],
       ['記号の多用(20点)', '分類名に「記号」を含む表現(「――」「……」)と、「境界線(ボーダー)」のような読み仮名の括弧が1000字あたり何回あるか。0回で0点、12回以上で満点。']
