@@ -591,7 +591,20 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     if (struct >= 3 && struct / lines.length >= 0.1) return 'expo';
     const dlg = lines.filter(l => /^[ 　]*[「『]/.test(l)).length;
     const ind = lines.filter(l => /^[ 　]/.test(l)).length;
-    return (dlg / lines.length >= 0.1 || ind / lines.length >= 0.3) ? 'novel' : 'expo';
+    // 地の文の文末が「〜た。」で終わる割合。小説は過去形の語りが多く、説明文は「〜である」「〜ている」が多い
+    const past = pastRatio(lines.filter(l => !/^[ 　]*[「『]/.test(l)));
+    if (dlg / lines.length >= 0.1) return 'novel';
+    if (past >= 0.5) return 'novel';
+    if (ind / lines.length >= 0.3 && past >= 0.3) return 'novel';
+    return 'expo';
+  }
+  function pastRatio(lines) {
+    const ends = [];
+    lines.forEach(l => l.replace(/「[^」]*」|『[^』]*』/g, '').split(/(?<=[。！？!?])/).forEach(s => {
+      const m = s.replace(/\s/g, '').replace(/[。！？!?」』）)―…—]+$/, '');
+      if (clen(m) >= 4) ends.push(Array.from(m).pop());
+    }));
+    return ends.length ? ends.filter(e => e === 'た').length / ends.length : 0;
   }
   const unitName = kind => state.genre === 'novel' ? '行' : KIND_NAME[kind];
 
