@@ -331,7 +331,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       <button type="button" class="primary" id="swapApply">この3つで比べる</button>
       <button type="button" id="swapSample">サンプルに戻す</button>
       <button type="button" id="swapClose">閉じる</button>
-      <span class="msg">.md や .txt を選ぶか、入力欄にドラッグして読み込めます。差し替えた文章はこのブラウザにだけ保存されます。</span>
+      <span class="msg">.md や .txt を選ぶか、入力欄にドラッグして読み込めます。ファイル名の末尾が「_original」「_noskill」「_skill」なら、列の名前が自動で付きます。差し替えた文章はこのブラウザにだけ保存されます。</span>
     </div>
   </section>
 
@@ -1215,18 +1215,58 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
         <div class="file"><label class="btn" for="file${k}">ファイルを選ぶ</label><input type="file" id="file${k}" accept=".md,.txt,.markdown,text/plain,text/markdown" hidden><span id="fname${k}"></span></div>
       </div>`).join('');
     docs.forEach((_, k) => {
-      const ta = document.getElementById('txt' + k);
-      const read = file => {
-        const fr = new FileReader();
-        fr.onload = () => { ta.value = String(fr.result); document.getElementById('fname' + k).textContent = file.name + ' を読み込みました'; };
-        fr.onerror = () => { document.getElementById('fname' + k).textContent = '読み込めませんでした。UTF-8 のテキストか確かめてください'; };
-        fr.readAsText(file, 'utf-8');
-      };
+      const ta = document.getElementById('txt' + k), lbl = document.getElementById('lbl' + k), msg = document.getElementById('fname' + k);
+      // 手で書き換えた列の名前は、あとでファイルを読み込んでも上書きしない
+      lbl.addEventListener('input', () => { lbl.dataset.manual = '1'; delete lbl.dataset.auto; });
+      const read = file => readFile(file, k, ta, lbl, msg);
       document.getElementById('file' + k).addEventListener('change', e => { const f = e.target.files[0]; if (f) read(f); });
       ta.addEventListener('dragover', e => { e.preventDefault(); ta.classList.add('drag'); });
       ta.addEventListener('dragleave', () => ta.classList.remove('drag'));
       ta.addEventListener('drop', e => { ta.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); read(f); } });
     });
+  }
+  /* ファイルの読み込みと、ファイル名からの列の名前 */
+  const MAX_BYTES = 2 * 1024 * 1024;
+  // 「01_noskill.txt」の末尾の「_noskill」のように、最後の区切り(_ - 空白)の後ろにある版の名前を読む
+  function labelFromName(name) {
+    const base = name.replace(/\.[^.]+$/, '');
+    const m = base.match(/(?:^|[_\-\s])(original|orig|原文|no-?skill|スキルなし|skill(?:[-_]?v?\d+)?|スキルあり)$/i);
+    if (!m) return { label: base.slice(0, 30) || 'ファイル', known: false, base };
+    const t = m[1].toLowerCase();
+    const label = /^(original|orig|原文)$/.test(t) ? '原文'
+      : /^(no-?skill|スキルなし)$/.test(t) ? 'noskill'
+      : t === 'スキルあり' ? 'skill' : t.replace('_', '-');
+    return { label, known: true, base };
+  }
+  // 新しく付けた名前が別の列と重なったら、読み込んだ列のほうをファイル名(拡張子なし)にする
+  function dedupeLabel(k) {
+    const l = document.getElementById('lbl' + k);
+    const others = [0, 1, 2].filter(i => i !== k).map(i => document.getElementById('lbl' + i).value.trim());
+    if (others.includes(l.value.trim()) && l.dataset.base) l.value = l.dataset.base.slice(0, 30);
+  }
+  function readFile(file, k, ta, lbl, msg) {
+    if (file.size > MAX_BYTES) { msg.textContent = `${file.name} は大きすぎます(2MBまで)。テキストファイルか確かめてください`; return; }
+    file.arrayBuffer().then(buf => {
+      let text, enc = '';
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+      catch (e) {
+        // UTF-8 として読めなければ Shift_JIS を試す(Windows のメモ帳などで保存した古いファイル向け)
+        try { text = new TextDecoder('shift_jis', { fatal: true }).decode(buf); enc = 'Shift_JIS'; }
+        catch (e2) { msg.textContent = `${file.name} は読み込めませんでした。UTF-8 か Shift_JIS のテキストファイルか確かめてください`; return; }
+      }
+      if (/\u0000/.test(text)) { msg.textContent = `${file.name} はテキストファイルではないようです。読み込みませんでした`; return; }
+      ta.value = text;
+      const notes = [`${file.name} を読み込みました` + (enc ? `(${enc} として)` : '')];
+      if (!text.trim()) notes.push('中身が空です');
+      if (lbl.dataset.manual === '1') notes.push('列の名前は手で書いたものを残しました');
+      else {
+        const r = labelFromName(file.name);
+        lbl.value = r.label; lbl.dataset.auto = '1'; lbl.dataset.base = r.base;
+        dedupeLabel(k);
+        notes.push(r.known ? `列の名前を「${lbl.value}」にしました` : `ファイル名から版が読み取れないため、列の名前を「${lbl.value}」にしました`);
+      }
+      msg.textContent = notes.join('。');
+    }).catch(() => { msg.textContent = `${file.name} は読み込めませんでした。もう一度選んでください`; });
   }
   function openSwap(open) { swap.hidden = !open; swapToggle.setAttribute('aria-expanded', open); if (open) fillSwap(state.docs); }
   swapToggle.addEventListener('click', () => openSwap(swap.hidden));
