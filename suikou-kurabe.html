@@ -334,6 +334,16 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     <button type="button" id="swapToggle" aria-expanded="false" aria-controls="swap">文章を差し替える</button>
   </header>
 
+  <section class="swap" id="swap" hidden>
+    <div class="swap-grid" id="swapGrid"></div>
+    <div class="swap-actions">
+      <button type="button" class="primary" id="swapApply">この3つで比べる</button>
+      <button type="button" id="swapSample">サンプルに戻す</button>
+      <button type="button" id="swapClose">閉じる</button>
+      <span class="msg">.md や .txt を選ぶか、入力欄にドラッグして読み込めます。ファイル名の末尾が「_original」「_noskill」「_skill」なら、列の名前が自動で付きます。差し替えた文章はこのブラウザにだけ保存されます。</span>
+    </div>
+  </section>
+
   <section class="about" aria-labelledby="aboutTitle">
     <h2 id="aboutTitle">このページで数えるもの</h2>
     <p class="lead">推敲の前(原文)と後の文章を比べて、文字の種類と文の形から次の3つを点数にします。もとは、AIが書いた日本語を整える推敲スキル yomiyasu の効果を確かめるために作りましたが、ほかの推敲や書き直しの比較にも使えます。</p>
@@ -344,16 +354,6 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     </div>
     <p class="note"><b>数えないもの</b>:文章をAIが書いたかどうかの判定、意味や事実の正しさ、主語と述語の対応、比喩が自然かどうか。yomiyasu が整える4つのうち、「不要な装飾」「コピー調」と「不自然な比喩」はAIっぽさの一覧で一部を数えますが、「曖昧な主述関係」は数えていません。主語と述語の対応を調べるには、文を単語に分けて品詞を付け(形態素解析)、どの語がどの語にかかるか(係り受け)を解析する必要があり、このページは文字の種類と文の形だけで数えているためです。数えないものは、人が読んで確かめてください。</p>
     <p class="note"><b>表示だけに使うもの</b>:行頭の字下げ(半角・全角スペース)は、小説の差分で「␣」「□」の印として示し、種類の自動判定の手がかりにも使いますが、3つの点数には入れていません。字下げは組版の問題で、チャット画面からの貼り付けでは消えやすく、点数に入れると推敲の違いではなく貼り付け方の違いを数えてしまうためです。説明文の書式(見出し・箇条書き・太字・斜体・コード・リンク・取り消し線)も読み取って差分に示しますが、点数に入るのは、AIっぽさの「見出し・箇条書きの型」(見出しの数、箇条書きの項目数、太字で始まる項目の割合)と「締めくくりの型」(最後の見出しが「まとめ」など)だけです。それ以外の書式の変更(太字を外した、斜体にしたなど)は、どの点数にも入りません。</p>
-  </section>
-
-  <section class="swap" id="swap" hidden>
-    <div class="swap-grid" id="swapGrid"></div>
-    <div class="swap-actions">
-      <button type="button" class="primary" id="swapApply">この3つで比べる</button>
-      <button type="button" id="swapSample">サンプルに戻す</button>
-      <button type="button" id="swapClose">閉じる</button>
-      <span class="msg">.md や .txt を選ぶか、入力欄にドラッグして読み込めます。ファイル名の末尾が「_original」「_noskill」「_skill」なら、列の名前が自動で付きます。差し替えた文章はこのブラウザにだけ保存されます。</span>
-    </div>
   </section>
 
   <div class="viewbar">
