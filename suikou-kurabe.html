@@ -1366,7 +1366,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
   // 「01_noskill.txt」の末尾の「_noskill」のように、最後の区切り(_ - 空白)の後ろにある版の名前を読む
   function labelFromName(name) {
     const base = name.replace(/\.[^.]+$/, '');
-    const m = base.match(/(?:^|[_\-\s])(original|orig|原文|no-?skill|スキルなし|skill(?:[-_]?v?\d+)?|スキルあり)$/i);
+    const m = base.match(/(?:^|[_\-\s])(original|orig|原文|no-?skill|スキルなし|skill(?:[-_]?v?\d+)?|スキルあり|copilot|gemini|chatgpt|claude)$/i);
     if (!m) return { label: base.slice(0, 30) || 'ファイル', known: false, base };
     const t = m[1].toLowerCase();
     const label = /^(original|orig|原文)$/.test(t) ? '原文'
