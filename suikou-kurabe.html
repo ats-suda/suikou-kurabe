@@ -228,6 +228,9 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
 .score-tbl th .badge { margin-left: 6px; }
 .score-tbl th small.raw { font-weight: 400; }
 .score-tbl td small.raw, .score-tbl th small.raw { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; font-family: var(--font-ui); }
+.read-tbl .chip-s { display: inline-block; font-family: var(--font-ui); font-size: 11px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.read-tbl .chip-s.warn { border-color: var(--warn); color: var(--warn); }
+.read-tbl td.goal { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .rules { margin: 8px 0 0; padding-left: 1.2em; font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
 .rules b { color: var(--ink); font-weight: 500; }
 
@@ -363,6 +366,14 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       <summary>点数の出し方</summary>
       <ul class="rules" id="scoreRules"></ul>
     </details>
+  </section>
+
+  <section class="panel score" aria-label="読みやすさの数値">
+    <div class="score-head">
+      <h2>読みやすさ</h2>
+      <p class="note">AIっぽさとは別に、読みやすさにかかわる数値を並べます。目安から外れた値に印を付けます。目安は一般的な文章指導でよく使われる範囲で、文章の目的によって変わります。</p>
+    </div>
+    <div class="scroll-x"><table class="stats score-tbl read-tbl" id="readTbl"></table></div>
   </section>
 
   <section class="summary">
@@ -851,6 +862,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     }).join('');
     document.getElementById('stats').innerHTML = head + '<tbody>' + body + '</tbody>';
     renderScore(S);
+    renderReadability(S);
 
     const maxLen = Math.max(state.threshold * 1.15, ...S.map(s => s.max), 1);
     document.getElementById('strip').innerHTML = S.map((s, k) =>
@@ -896,7 +908,7 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
     // 「約2.0℃〜3.0℃」のような幅をもたせた数値
     const ranges = (allText.match(/約\s*\d|\d[^\d\s。、]{0,3}[〜~～]\s*\d/g) || []).length;
     // 主語のぼやけた受け身で終わる文(「〜されています」「〜が求められています」など)
-    const passive = st.sents.filter(s => /(され|られ)(ています|ている|ており|ます|る|ました|た)[。！？]?$/.test(s)).length;
+    const passive = st.sents.filter(s => PASSIVE_RE.test(s)).length;
     const passiveRatio = st.n ? passive / st.n : 0;
     const headR = Math.max(lis.length ? boldLi / lis.length : 0, Math.min(markHeads / 3, 1));
     const shape = [];
@@ -971,6 +983,45 @@ ins .ws, del .ws { opacity: 1; color: inherit; }
       ['記号の多用(20点)', '分類名に「記号」を含む表現(「――」「……」)と、「境界線(ボーダー)」のような読み仮名の括弧が1000字あたり何回あるか。0回で0点、12回以上で満点。']
     ]
   };
+  /* ---- 読みやすさ ---- */
+  const PASSIVE_RE = /(され|られ)(ています|ている|ており|ます|る|ました|た)[。！？]?$/;
+  function readability(st, blocks) {
+    const body = blocks.filter(b => b.kind !== 'h');
+    const text = body.map(b => b.text).join('\n');
+    const letters = Array.from(text).filter(c => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}A-Za-z0-9０-９Ａ-Ｚａ-ｚ々〆ー]/u.test(c));
+    const kanji = letters.filter(c => /[\p{Script=Han}々〆]/u.test(c)).length;
+    const kata = letters.filter(c => /[\p{Script=Katakana}]/u.test(c) || c === 'ー').length;
+    const L = letters.length || 1;
+    const commas = (text.match(/[、，]/g) || []).length;
+    const noChain = st.sents.reduce((a, s) => a + (s.match(/の[^、。！？「」『』の]{1,10}の[^、。！？「」『』の]{1,10}の/g) || []).length, 0);
+    const passive = st.sents.filter(s => PASSIVE_RE.test(s)).length;
+    const paren = (text.match(/[（(][^）)\n]{1,40}[）)]/g) || []).length;
+    const dlg = body.filter(b => /^[ 　]*[「『]/.test(b.text)).length;
+    const n = st.n || 1;
+    const rows = [
+      { name: '漢字の割合', v: kanji / L * 100, unit: '%', dec: 1, goal: '20〜35%', lo: 20, hi: 35 },
+      { name: 'カタカナの割合', v: kata / L * 100, unit: '%', dec: 1, goal: '10%以下', hi: 10 },
+      { name: '平均の文長', v: st.avg, unit: '字', dec: 1, goal: '40字以下', hi: 40 },
+      { name: '1文あたりの読点', v: commas / n, unit: '個', dec: 2, goal: '1〜3個', lo: 1, hi: 3 },
+      { name: '「の」の3連続', v: noChain, unit: 'か所', dec: 0, goal: '0か所', hi: 0 },
+      { name: '受け身で終わる文', v: passive / n * 100, unit: '%', dec: 0, goal: '20%以下', hi: 20 },
+      { name: '括弧書き', v: st.total ? paren / st.total * 1000 : 0, unit: '回/1000字', dec: 1, goal: '5回以下', hi: 5 }
+    ];
+    if (state.genre === 'novel') rows.push({ name: '会話の行の割合', v: body.length ? dlg / body.length * 100 : 0, unit: '%', dec: 0, goal: '(目安なし)' });
+    return rows;
+  }
+  function renderReadability(S) {
+    const R = S.map((st, k) => readability(st, model.B[k]));
+    const head = '<thead><tr><th>指標</th><th>目安</th>' + state.docs.map((d, k) => `<th><span class="dot" style="background:${COLORS[k]}"></span>${esc(d.label)}</th>`).join('') + '</tr></thead>';
+    const body = R[0].map((row, i) => `<tr><th scope="row">${row.name}</th><td class="goal">${row.goal}</td>` + R.map((rr, k) => {
+      const x = rr[i], v = +x.v.toFixed(x.dec);
+      const st = (x.lo !== undefined && v < x.lo) ? '少ない' : (x.hi !== undefined && v > x.hi) ? '多い' : (x.lo !== undefined || x.hi !== undefined) ? '目安内' : '';
+      let delta = '';
+      if (k > 0) { const d = v - +R[0][i].v.toFixed(x.dec); delta = `<span class="delta">${d === 0 ? '±0' : (d > 0 ? '+' : '−') + Math.abs(d).toFixed(x.dec)}</span>`; }
+      return `<td><div class="num">${v.toFixed(x.dec)}<small>${x.unit}</small>${delta}</div>${st ? `<span class="chip-s${st === '目安内' ? '' : ' warn'}">${st}</span>` : ''}</td>`;
+    }).join('') + '</tr>').join('');
+    document.getElementById('readTbl').innerHTML = head + '<tbody>' + body + '</tbody>';
+  }
   function grade(s) { return s < 30 ? 'ほぼ自然' : s < 50 ? '少し癖がある' : s < 70 ? '癖が目立つ' : 'AIっぽい'; }
   function renderScore(S) {
     const sc = S.map((st, k) => state.genre === 'novel' ? aiScoreNovel(st, model.B[k]) : aiScore(st, model.B[k]));
