@@ -27,13 +27,13 @@ The comparison views work with any language:
 - Loading `.md` / `.txt` files, with column labels taken from file names
 - Share of original characters kept and characters added
 
-![English diff: the original and two revisions, with AI-style phrases marked in yellow](docs/images/11-en-diff.png)
-
-*The English sample (`samples/10-entrecomp-en/`). The yellow marks come from English phrases added to the editable phrase list; the default list contains Japanese phrases only.*
-
 The three scores are **not meaningful for English**: sentences are split only at Japanese punctuation, and the readability and retention rules assume Japanese scripts. The phrase list for highlighting is editable, so you can add English phrases (e.g. "delve", "In conclusion") to mark them in the text.
 
 An English sample is in [samples/10-entrecomp-en/](samples/10-entrecomp-en/): an original text with typical AI-style phrasing (`10_original.md`) and two revisions, by Claude Code (`10_noskill.md`) and Copilot (`10_copilot.txt`). Load the three files to try the diff view.
+
+![English diff: the original and two revisions, with AI-style phrases marked in yellow](docs/images/11-en-diff.png)
+
+*The English sample loaded in suikou-kurabe. The yellow marks come from English phrases added to the editable phrase list; the default list contains Japanese phrases only.*
 
 ## Usage
 
